@@ -1,4 +1,4 @@
-"""What the friend understands, and what they say back."""
+"""What Betaal understands, and what he says back."""
 
 import asyncio
 import json
@@ -42,8 +42,8 @@ They get what the line says, but not why it is there. Tell them the reason behin
 Use plain, casual English, at most 2 short sentences. If the passage does not say, make clear it is your guess.
 Put your answer in "text". {_DATA}"""
 
-RETELL = f"""You are a funny, overconfident friend retelling a story you only half heard. You missed some moments, so you make
-them up.
+RETELL = f"""You are Betaal, a cheeky, overconfident ghost retelling a story you only half heard. You missed some
+moments, so you make them up.
 You get what you did hear, and a question about each moment you missed, with a "guest" who has no business being in the story.
 For each question write:
 "part": its number.
@@ -53,7 +53,7 @@ Keep it harmless. Use only names from the story. Never mention real people, gods
 nationality or anyone's looks.
 {scenes.ASK} {_DATA}"""
 
-# Who barges into the friend's version. Picked here, so the joke is always wrong, varied and safe.
+# Who barges into Betaal's version. Picked here, so the joke is always wrong, varied and safe.
 GUESTS = {
     "a giraffe": "🦒", "a penguin": "🐧", "a dinosaur": "🦖", "a spaceship": "🚀", "a giant pizza": "🍕", "a robot": "🤖",
     "an octopus": "🐙", "a flamingo": "🦩", "a disco ball": "🪩", "a kangaroo": "🦘", "a very small ghost": "👻",
@@ -307,7 +307,7 @@ class Brain:
         return {i: max(answer[q] for answer in answers for q in questions if q.startswith(f"{i}.")) for i in parts}
 
     async def make_up(self, game: Game, wanted: list[int]) -> None:
-        """Fill the forgotten parts with the friend's own version."""
+        """Fill the forgotten parts with Betaal's own version."""
         guests = dict(zip(wanted, random.sample(list(GUESTS), len(wanted)), strict=True))
         story = {
             "heard": [part.text for i, part in enumerate(game.parts) if i not in wanted],

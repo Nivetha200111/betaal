@@ -1,4 +1,4 @@
-"""The Sarvam calls Retold makes."""
+"""The Sarvam calls Betaal makes."""
 
 import asyncio
 import base64
@@ -26,7 +26,10 @@ LANGUAGES = {
     "od-IN": ("Odia", "rashmita_or_companion"),
 }
 READER_VOICE = "shalini_en_companion"
-FRIEND_VOICE = "dev_en_conversational"
+FRIEND_VOICE = "ojas_en_social"
+# How fast they talk: 1 is each voice's own speed, which drags in a phone app. Sarvam allows 0.5 to 2.
+READER_PACE = 1.25
+FRIEND_PACE = 1.2
 
 RETRY_STATUSES = {429, 500, 502, 503}
 RETRY_WAITS = (0, 0.4, 1.5)
@@ -114,7 +117,7 @@ class Sarvam:
         return (body.get("transcript") or "").strip()
 
     async def speak(self, text: str, language: str = ENGLISH, friend: bool = False) -> bytes:
-        """A line from the page, or the friend's line, as MP3."""
+        """A line from the page, or Betaal's line, as MP3."""
         voice = LANGUAGES[language][1] if language != ENGLISH else FRIEND_VOICE if friend else READER_VOICE
         body = await self._send(
             "speak",
@@ -125,6 +128,7 @@ class Sarvam:
                 "language_code": language,
                 "model": "bulbul:v4-flash",
                 "speaker": voice,
+                "pace": FRIEND_PACE if friend else READER_PACE,
                 "output_audio_codec": "mp3",
             },
         )

@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from app import sarvam
-from app.sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
+from app.sarvam import ENGLISH, FRIEND_PACE, FRIEND_VOICE, LANGUAGES, READER_PACE, READER_VOICE, Sarvam, SarvamError
 
 
 def call(handler, use):
@@ -74,6 +74,18 @@ def test_speak_returns_the_audio_bytes():
 
     assert call(handler, lambda c: c.speak("வேட்டை", "ta-IN")) == b"mp3-bytes"
     assert b"bulbul:v4-flash" in seen["body"] and LANGUAGES["ta-IN"][1].encode() in seen["body"]
+
+
+@pytest.mark.parametrize("friend, voice, pace", [(True, FRIEND_VOICE, FRIEND_PACE), (False, READER_VOICE, READER_PACE)])
+def test_nobody_talks_at_the_slow_default_speed(friend, voice, pace):
+    seen = {}
+
+    def handler(request):
+        seen.update(json.loads(request.content))
+        return httpx.Response(200, json={"audios": [""]})
+
+    call(handler, lambda c: c.speak("And then?", ENGLISH, friend=friend))
+    assert (seen["speaker"], seen["pace"]) == (voice, pace) and pace > 1
 
 
 def test_speak_without_audio_is_an_error():

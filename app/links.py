@@ -50,7 +50,7 @@ async def fetch(url: str) -> str:
                 async with http.stream(
                     "GET",
                     pinned,
-                    headers={"Host": host, "User-Agent": "RetoldReader/0.1"},
+                    headers={"Host": host, "User-Agent": "BetaalReader/0.1"},
                     extensions={"sni_hostname": host},
                 ) as response:
                     if response.status_code in (301, 302, 303, 307, 308) and "location" in response.headers:

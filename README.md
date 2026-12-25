@@ -1,10 +1,12 @@
-# Retold
+# Betaal
 
-**Read a bit. Tell a friend. Your book turns into a comic.**
+**Read a bit. Tell Betaal. Your book turns into a comic.**
 
-You put a book down for two weeks, and when you pick it up again you can't remember who anyone is. Retold keeps your place. After you read a few pages, you tell a friend what happened, out loud, and your voice draws the next page of that book's comic. Next time you open the book, the story so far is waiting: "Previously, in *The Jungle Book*..."
+In the old Indian tale, a ghost called Betaal tells King Vikram stories, and the king must never speak. Here, Betaal gets *your* book wrong, and you have to speak up.
 
-![Four screens: a friend whose head is an empty speech balloon, a comic drawing itself as you talk, a made-up ghost panel, and the story so far](docs/screens.png)
+You put a book down for two weeks, and when you pick it up again you can't remember who anyone is. Betaal keeps your place. After you read a few pages, you tell him what happened, out loud, and your voice draws the next page of that book's comic. Next time you open the book, the story so far is waiting: "Previously, in *The Jungle Book*..."
+
+![Four screens: Betaal, a smoky ghost, hanging upside down beside King Vikram; a comic drawing itself as you talk; a panel Betaal made up; and the finished page](docs/screens.png)
 
 Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 
@@ -12,7 +14,7 @@ Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 
 1. **Read.** Scan a page of your book, paste a link to a blog or article, or drop in a PDF or text file. Lost? Tap any line to hear it, get it in plain words, ask "But why?", or get it in one of ten Indian languages.
 2. **Tell.** Say what happened in your own words, in any mix of languages. Your voice scribbles in the blank panel, and each moment gets drawn when you pause.
-3. **Argue.** Skipped a bit? Your friend draws their own ridiculous version. Tell them what really happened, or just ask.
+3. **Argue.** Skipped a bit? Betaal draws his own ridiculous version. Shout "No, Betaal!" and tell him what really happened, or just ask.
 4. **Pick it back up.** Every book on your shelf has its own comic, with the story so far in your own words.
 5. **One minute a day.** Say what you read today and get a three-panel strip.
 6. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
@@ -24,21 +26,21 @@ There are no tests, scores to beat or streaks to lose.
 | Product | What it does here |
 |---|---|
 | **Document AI** | Reads the scanned page |
-| **Sarvam 105B** | Picks the moments worth drawing, explains lines, invents the friend's nonsense, and describes each panel |
+| **Sarvam 105B** | Picks the moments worth drawing, explains lines, invents Betaal's nonsense, and describes each panel |
 | **Saaras v4** | Hears the telling, in mixed languages |
 | **Sarvam Prism** | Works out which moments you told |
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
-| **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices the friend |
+| **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |
 
-No image generator is involved. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks.
+No image generator is involved. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks. Betaal himself is 3D smoke, rendered ahead of time into short see-through loops, because it is too heavy to draw live on a phone.
 
 ## Run it
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
 
 ```bash
-git clone https://github.com/Nivetha200111/retold.git
-cd retold
+git clone https://github.com/Nivetha200111/betaal.git
+cd betaal
 cp .env.example .env
 uv run uvicorn --factory app.main:create_app --port 8000
 ```

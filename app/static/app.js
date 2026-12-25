@@ -1,17 +1,17 @@
-import { DEFS, blank, bub, esc, fade, friend, page, picture, sfx, single } from "/static/kit.js";
+import { KING_DEFS, NIGHT_DEFS, betaal, king, night, wake } from "/static/cast.js";
+import { DEFS, blank, esc, page, picture, sfx, single } from "/static/kit.js";
 import { Listener, hush, play, unlock } from "/static/audio.js";
 
 const $ = (q, root = document) => root.querySelector(q);
 const $$ = (q, root = document) => [...root.querySelectorAll(q)];
 const app = $("#app");
-$("#defs").innerHTML = `<defs>${DEFS}</defs>`;
+$("#defs").innerHTML = `<defs>${DEFS}${KING_DEFS}${NIGHT_DEFS}</defs>`;
 
 /* ---------- what this phone remembers ---------- */
-const saved = JSON.parse(localStorage.getItem("retold") || "{}");
+const saved = JSON.parse(localStorage.getItem("betaal") || localStorage.getItem("retold") || "{}");
 const me = { language: "ta-IN", books: [], now: "", met: false, weeks: {}, member: "", ...saved };
 for (const old of ["missed", "known", "why"]) delete me[old];
-const GOAL = 3; // Pages a week.
-const keep = () => localStorage.setItem("retold", JSON.stringify(me));
+const keep = () => localStorage.setItem("betaal", JSON.stringify(me));
 const week = () => {
   const monday = new Date();
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
@@ -167,26 +167,32 @@ function snug(box, again = true) {
   if (again) document.fonts.ready.then(() => box.isConnected && snug(box, false));
 }
 
-const back = (paper, dot) => `<div class="bg"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">${fade(paper, dot)}</svg></div>`;
-const HOME = '<button class="home" aria-label="Back to the cover">X</button>';
+const HOME = '<button class="home" aria-label="Back to the cover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5"/></svg></button>';
+const bar = (title, over = "") => `<header class="bar">${HOME}<h1>${over ? `<small>${esc(over)}</small>` : ""}${esc(title)}</h1></header>`;
+/** Betaal hanging from the edge above him, with what he's saying. */
+const hanging = (mood, words) => `<div class="hang"><div class="pal">${betaal(mood)}</div><div class="say"><div class="bubble" aria-live="polite">${words}</div></div></div>`;
+const ICONS = {
+  books: "M5 4h5a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H5zM19 4h-5a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h5z",
+  day: "M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z",
+  club: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.500a3.5 3.5 0 0 1 0 6.5M18 14.5c2.2.8 3.5 2.700 3.5 5.500",
+};
+const tab = (id, icon, name) => `<button id="${id}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>${name}</button>`;
 
 function cover() {
   const book = reading();
+  const told = book?.pages.length;
   const pages = me.weeks[week()] || 0;
-  const full = Math.min(1, pages / GOAL); // Their head fills up as the reader's week does.
   const s = show(
     "cover",
-    `${back("#ee4b2b", "#c93317")}
-    <div class="art"><svg viewBox="0 0 390 622" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Retold. A friend whose head is an empty speech balloon says: my head's empty, tell me something!">
-      ${sfx("RETOLD", 197, 122, 134, "#ffc91f", -3)}${friend(full ? "shout" : "look", 'x="22" y="246" width="346" height="390"', full)}
-      ${full >= 1 ? bub(["MY HEAD'S", "FULL!"], 168, 138, 204, [236, 262], 38) : book?.pages.length ? bub(["AND THEN WHAT", "HAPPENED?!"], 150, 138, 226, [240, 262], 36) : book ? bub(["OOH! WHAT'S", "IT ABOUT?"], 176, 138, 196, [240, 262], 36) : bub(["MY HEAD'S EMPTY.", "TELL ME SOMETHING!"], 112, 140, 266, [240, 262], 31)}</svg></div>
-    ${book ? `<button id="now" class="cap" style="text-align:left"><b>${esc(book.title)}</b><br>${book.pages.length ? `${pagesOf(book)} so far. Tap for the story up to here.` : "Read a bit, then tell me what happens."}</button>` : ""}
+    `${night(132, 300, 122)}
+    <div class="art"><svg class="name" viewBox="0 0 390 100" role="img" aria-label="Betaal">${sfx("BETAAL", 195, 82, 100, "#d95433", -2)}</svg>
+      <div class="pal">${betaal(told ? "shout" : "look")}</div>${king()}
+      <div class="say"><div class="bubble">${told ? "And then? What happened next?!" : book ? "Ooh! What's it about?" : "My head's empty. Tell me a story!"}</div></div></div>
     <div class="foot">
-      <p class="tag bang"><i style="font-style:normal">Read a bit. Tell me. <span>Get a comic.</span></i></p>
-      ${pages ? `<p class="count">${pages} ${pages === 1 ? "page" : "pages"} told this week.</p>` : ""}
-      <div class="row"><button id="paste">Paste a link</button><button id="drop">Drop a file</button></div>
+      ${book ? `<button id="now"><span><b>${esc(book.title)}</b>${told ? `${pagesOf(book)} so far${pages ? `, ${pages} this week` : ""}` : "Read a bit, then tell me what happens"}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4.5 16.5 12 9 19.5"/></svg></button>` : '<p class="tag">Read a bit. Tell Betaal. <span>Get a comic.</span></p>'}
       <button class="go" id="scan">${hello.demo ? "Try the sample" : "Scan a page"}</button>
-      <div class="links">${hello.demo ? "" : '<button class="link" id="sample">Sample</button>'}<button class="link" id="to-shelf">My books</button><button class="link" id="to-today">My day</button><button class="link" id="to-club">My club</button></div>
+      <div class="links"><button class="link" id="paste">Paste a link</button><button class="link" id="drop">Open a file</button>${hello.demo ? "" : '<button class="link" id="sample">Try a sample</button>'}</div>
+      <nav>${tab("to-shelf", "books", "My books")}${tab("to-today", "day", "My day")}${tab("to-club", "club", "My club")}</nav>
     </div>
     <input class="sr" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
     <input class="sr" type="file" id="file" accept="image/*,application/pdf,.txt,.md,text/plain" tabindex="-1" aria-hidden="true">`,
@@ -221,7 +227,7 @@ function cover() {
   $("#to-today", s).onclick = today;
   $("#to-club", s).onclick = club;
   $("#to-shelf", s).onclick = shelf;
-  if (book) $("#now", s).onclick = () => (book.pages.length ? story(book) : shelf());
+  if (book) $("#now", s).onclick = () => (told ? story(book) : shelf());
   if (!me.met) ask(s);
 }
 
@@ -230,7 +236,7 @@ function ask(s) {
   $(".sheet", s)?.remove();
   s.insertAdjacentHTML(
     "beforeend",
-    `<form class="sheet" role="dialog" aria-label="What are you reading?"><h2>What are you reading?</h2><p>Tell me about it as you go. I'll draw it, so you never lose your place.</p>
+    `<form class="sheet" role="dialog" aria-label="What are you reading?"><h2>What are you reading?</h2><p>Tell me what happens as you go. I'll draw it, so you never lose your place.</p>
     <input type="text" maxlength="60" aria-label="The book's name" placeholder="A novel, a comic, anything" autocomplete="off">
     <button class="go">This one!</button><button class="link" type="button">${me.met ? "Never mind" : "Just looking"}</button></form>`,
   );
@@ -253,14 +259,14 @@ function ask(s) {
 function shelf() {
   const s = show(
     "shelf",
-    `${back("#8fb2ef", "#4d86dd")}${HOME}<div class="in grow scroll"><h1>My books</h1>
-    ${me.books.length ? "" : '<div class="cap">Nothing here yet. Every book you tell me about turns into a comic.</div>'}
-    <div class="grid">${me.books
+    `${night(312, 590, me.books.length < 3 ? 56 : 0)}${bar("My books")}<div class="in grow scroll">
+    ${me.books.length ? `<div class="grid">${me.books
       .map((book, i) => {
         const last = book.pages.at(-1);
-        return `<button class="card ${book.title === me.now ? "me" : ""}" data-i="${i}">${last ? picture(last.panels[0]) : friend("look")}<span class="who"><span>${esc(book.title)}</span></span><span class="count">${book.pages.length ? pagesOf(book) : "Just started"}</span></button>`;
+        return `<button class="card ${book.title === me.now ? "me" : ""}" data-i="${i}"><span class="art">${last ? picture(last.panels[0]) : `<span class="new">${esc(book.title.slice(0, 1))}</span>`}</span><b>${esc(book.title)}</b><small>${book.pages.length ? pagesOf(book) : "Just started"}</small></button>`;
       })
-      .join("")}</div></div><button class="go">New book!</button>`,
+      .join("")}</div>` : ""}
+    <div class="plank"></div>${hanging("look", me.books.length ? "What are we reading next?" : "Nothing up there yet! Every book you tell me about turns into a comic.")}</div><button class="go">New book</button>`,
   );
   $$(".card", s).forEach((card) => {
     card.onclick = () => story(me.books[card.dataset.i]);
@@ -272,9 +278,9 @@ function shelf() {
 function story(book) {
   const s = show(
     "story",
-    `${HOME}<div class="top"><p>Previously, in</p><h1>${esc(book.title)}</h1></div>
-    <div class="grow scroll">${book.pages.map(({ panels, said }, i) => `<figure>${page(panels)}<figcaption class="cap"><b>Page ${i + 1}</b><br>“${esc(said)}”</figcaption></figure>`).join("") || '<div class="cap">You haven\'t told me any of this one yet.</div>'}</div>
-    <button class="go">Read on!</button>`,
+    `${night(0, 0, 0)}${bar(book.title, "Previously, in")}
+    <div class="grow scroll">${book.pages.map(({ panels, said }, i) => `<figure><div class="sheet-of">${page(panels)}</div><figcaption><b>Page ${i + 1}</b>“${esc(said)}”</figcaption></figure>`).join("") || `<div class="plank"></div>${hanging("look", "You haven't told me any of this one yet.")}`}</div>
+    <button class="go">Read on</button>`,
   );
   $(".go", s).onclick = () => {
     open(book.title);
@@ -322,13 +328,12 @@ function read() {
   let shown = null; // Which explanation is in the bubble, so "Hear it" can read that instead.
   const s = show(
     "read",
-    `${HOME}<h1 class="head">${esc(game.title)}</h1><div class="text grow scroll">${game.lines.map((text, i) => `<span role="button" tabindex="0" data-i="${i}">${esc(text)}</span> `).join("")}
-      ${game.trimmed ? "<small>That's enough for one go. Come back for the next bit.</small>" : ""}</div>
-    <div class="help">${back("#8fb2ef", "#4d86dd")}<div class="pal">${friend("look")}</div>
-      <div class="bubble" aria-live="polite">Tap any line you don't get. I'll explain it.</div>
-      <div class="tools"><button class="btn" id="hear">▶ Hear it</button><button class="btn" id="why">But why?</button>
+    `${night(320, 640, 0)}<div class="paper grow">${bar(game.title)}<div class="text grow scroll">${game.lines.map((text, i) => `<span role="button" tabindex="0" data-i="${i}">${esc(text)}</span> `).join("")}
+      ${game.trimmed ? "<small>That's enough for one go. Come back for the next bit.</small>" : ""}</div></div>
+    <div class="help">${hanging("look", "Tap any line you don't get. I'll explain it.")}
+      <div class="tools"><button class="btn" id="hear">Hear it</button><button class="btn" id="why">But why?</button>
         <div class="lang"><button class="btn" id="mine"></button><label title="Change language">▼<select aria-label="Your language">${Object.entries(hello.languages).map(([code, name]) => `<option value="${code}" ${code === me.language ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label></div></div>
-      <button class="go">Guess what happened!</button></div>`,
+      <button class="go">Tell Betaal what happened</button></div>`,
   );
   const bubble = $(".bubble", s);
   const spans = $$(".text span", s);
@@ -372,7 +377,7 @@ function read() {
     };
   });
   mark(0);
-  const name = () => ($("#mine", s).textContent = `In ${hello.languages[me.language] || "Tamil"}`);
+  const name = () => ($("#mine", s).textContent = `${hello.languages[me.language] || "Tamil"}`);
   name();
   $("#why", s).onclick = () => explain("why");
   $("#mine", s).onclick = () => explain(shown?.line === line ? shown.how : "simple", me.language);
@@ -387,7 +392,7 @@ function read() {
     await unlock();
     // The line itself, or the explanation when it is in the reader's own language.
     const ask = shown?.line === line && shown.language !== "en-IN" ? shown : { line };
-    await busy(button, async () => play(await api(`passages/${game.id}/say`, ask, { raw: true })), "▶ ...");
+    await busy(button, async () => play(await spoken(ask)), "Wait...");
   };
   $(".go", s).onclick = tell;
 }
@@ -395,12 +400,12 @@ function read() {
 function tell() {
   const s = show(
     "tell",
-    `<div class="stage grow"></div><div class="talk"><div class="bg"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice">${fade("#ffc91f", "#f2a900")}</svg></div>
-    <div class="pal"></div><div class="side"><div class="cap" aria-live="polite">So? What happened?</div><button class="btn">● Start talking</button><button class="link">Type instead</button></div></div>`,
+    `${night(330, 660, 0)}<div class="stage grow"></div><div class="talk">
+    <div class="pal"></div><div class="side"><div class="say"><div class="cap bubble" aria-live="polite">So? What happened?</div></div><button class="btn"><i></i>Start talking</button><button class="link">Type instead</button></div></div>`,
   );
   const cap = $(".cap", s);
   const button = $(".btn", s);
-  const face = (mood) => ($(".pal", s).innerHTML = friend(mood, undefined, game.panels.filter(Boolean).length / game.count));
+  const face = (mood) => ($(".pal", s).innerHTML = betaal(mood));
   let pen = null;
   const draw = (fresh = []) => {
     $(".stage", s).innerHTML = page(game.panels, fresh, 'preserveAspectRatio="xMidYMid meet"');
@@ -479,13 +484,13 @@ function tell() {
       await listen((clip) => send(clip));
       cap.textContent = hello.demo ? "Demo: I can't hear without a Sarvam key, so sample lines play as you talk." : "I'm listening...";
     });
-    if (listener) button.textContent = "● That's the story";
+    if (listener) button.innerHTML = "<i></i>That's the story";
   };
   $(".link", s).onclick = (event) => {
     event.currentTarget.remove();
     stopListening();
     button.textContent = "Say it";
-    cap.outerHTML = '<textarea rows="3" aria-label="Tell the story" placeholder="So there was this wolf..."></textarea>';
+    cap.parentNode.outerHTML = '<textarea rows="3" aria-label="Tell the story" placeholder="So there was this wolf..."></textarea>';
     const box = $("textarea", s);
     box.focus();
     button.onclick = async () => {
@@ -501,33 +506,43 @@ function tell() {
   };
 }
 
-/** The friend's version of a bit the reader skipped. They can put it right by voice or typing, or just be told. */
+/** A spoken line. Kept for this visit, so hearing it again is instant and costs nothing. */
+const clips = new Map();
+async function spoken(ask) {
+  const key = `${game.id} ${JSON.stringify(ask)}`;
+  if (!clips.has(key)) clips.set(key, await api(`passages/${game.id}/say`, ask, { raw: true }));
+  return clips.get(key).slice(0); // Playing a clip uses up its bytes.
+}
+
+/** Betaal's version of a bit the reader skipped. They can put it right by voice or typing, or just be told. */
 function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
   const s = show(
     "gap",
-    `${back("#ee4b2b", "#c93317")}${HOME}<div class="cap top"><b>${esc(top)}</b></div>
+    `${night(330, 90, 0)}${HOME}<div class="hang"><div class="pal">${betaal(mood)}</div><div class="say"><small>${esc(top)}</small><div class="bubble" aria-live="polite">${esc(says)}</div></div></div>
     <div class="panel slam">${single(scene)}</div>
-    <div class="low"><div class="pal">${friend(mood)}</div><div class="bubble" aria-live="polite">${esc(says)}</div></div>
-    <button class="go">No! That's not it!</button>
-    <div class="alt"><button class="link" id="type">Type instead</button><button class="link" id="show">What happened?</button></div>`,
+    <div class="low"><button class="go red">No, Betaal!</button><div class="crown">${king()}</div></div>
+    <div class="alt"><button class="link" id="type">Type instead</button><button class="link" id="show">Just tell me</button></div>`,
   );
   const button = $(".go", s);
   const bubble = $(".bubble", s);
   let typing = false;
   const settle = (picture, words, face) => {
     $(".panel", s).outerHTML = `<div class="panel slam">${single(picture)}</div>`;
-    $(".pal", s).innerHTML = friend(face);
+    $(".pal", s).innerHTML = betaal(face);
+    $(".crown", s).innerHTML = king();
+    $(".say small", s)?.remove();
     bubble.textContent = words;
     $(".alt", s).style.visibility = "hidden";
     $(".sheet", s)?.remove();
-    button.textContent = "Keep going!";
+    button.classList.remove("red");
+    button.textContent = "Keep going";
     button.onclick = () => busy(button, next, "Drawing...");
   };
   const check = async (body) => {
     button.textContent = "Hmm...";
     const heard = await answer(body);
     if (!s.isConnected) return;
-    if (heard.right) return settle(heard.scene, "Ohhh, right!", "shout");
+    if (heard.right) return settle(heard.scene, "Hee hee! Fine, that's what happened.", "glee");
     bubble.textContent = heard.said ? `Really? ${ask}` : "I didn't catch that. Again?";
     button.textContent = "Try again";
   };
@@ -535,6 +550,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
     // Not busy(): while it listens, the same button is the stop button.
     if (button.dataset.on) return;
     button.dataset.on = "1";
+    $(".crown", s).innerHTML = king("shout");
     try {
       const clip = await oneAnswer(button);
       if (s.isConnected) await check(said(clip ? await clip : null, ""));
@@ -551,7 +567,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
     bubble.textContent = ask;
     s.insertAdjacentHTML(
       "beforeend",
-      `<div class="sheet"><h2>${esc(ask)}</h2><input type="text" aria-label="Your answer" maxlength="300"><button class="go">Tell them</button></div>`,
+      `<div class="sheet"><h2>${esc(ask)}</h2><input type="text" aria-label="Your answer" maxlength="300"><button class="go">Tell him</button></div>`,
     );
     const box = $(".sheet input", s);
     box.focus();
@@ -571,7 +587,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
 function gap(gaps) {
   const [first, ...rest] = gaps;
   question({
-    top: "You skipped a bit. So I drew it.",
+    top: "You skipped a bit, so...",
     scene: first.scene,
     says: first.line,
     mood: "sly",
@@ -584,7 +600,7 @@ function gap(gaps) {
     giveUp: () => api(`passages/${game.id}/reveal/${first.part}`),
     next: () => (rest.length ? gap(rest) : done()),
   });
-  if (!hello.demo) api(`passages/${game.id}/say`, { part: first.part }, { raw: true }).then(play).catch(() => {});
+  if (!hello.demo) spoken({ part: first.part }).then(play).catch(() => {});
 }
 
 async function done() {
@@ -602,11 +618,11 @@ async function done() {
 function finished() {
   const s = show(
     "page",
-    `${back("#1f4fa8", "#122a5c")}${HOME}<div class="top"><svg viewBox="0 0 390 74" width="100%" role="img" aria-label="You made this!">${sfx("YOU MADE THIS!", 172, 56, 47, "#ffc91f", -3)}</svg></div>
+    `${night(60, 90, 0)}<div class="pal">${betaal("glee")}</div>${bar("You made this!")}
     <div class="sheet-wrap"><div class="comic slam">${page(result.panels)}</div></div>
-    <div class="cap"><b>${esc(result.book)}, page ${result.page}.</b><br>Put it down whenever you like. I'll keep your place.</div>
-    <div class="row bang"><button class="link" id="share">Share my comic</button><button class="link" id="send">Send to my club</button></div>
-    <button class="go">Keep reading!</button>`,
+    <p class="note"><b>${esc(result.book)}, page ${result.page}</b>Put it down whenever you like. I'll keep your place.</p>
+    <div class="row"><button class="ghost" id="share">Share</button><button class="ghost" id="send">Send to my club</button></div>
+    <button class="go">Keep reading</button>`,
   );
   // Drawn ahead of time, because phones only allow sharing right after a tap.
   const ready = new Promise((ok) => setTimeout(ok, 700)).then(poster);
@@ -629,7 +645,7 @@ async function poster() {
       reader.readAsDataURL(blob);
     });
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 690" width="1170" height="2070"><style>@font-face{font-family:Bangers;src:url(${font})}</style><defs>${DEFS}</defs><rect width="390" height="690" fill="#f6ecd2"/><svg y="6" width="390" height="602" viewBox="0 0 390 602">${page(result.panels).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg><g font-family="Bangers" fill="#15110f"><text x="14" y="642" font-size="26" letter-spacing=".5">${esc(result.book.slice(0, 26))}</text><text x="14" y="670" font-size="17">Page ${result.page} of my comic</text></g>${sfx("RETOLD", 318, 666, 40, "#ffc91f", -3)}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 690" width="1170" height="2070"><style>@font-face{font-family:Bangers;src:url(${font})}</style><defs>${DEFS}</defs><rect width="390" height="690" fill="#f6ead0"/><svg y="6" width="390" height="602" viewBox="0 0 390 602">${page(result.panels).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg><g font-family="Bangers" fill="#231a1c"><text x="14" y="642" font-size="26" letter-spacing=".5">${esc(result.book.slice(0, 26))}</text><text x="14" y="670" font-size="17">Page ${result.page} of my comic</text></g>${sfx("BETAAL", 318, 666, 40, "#d95433", -3)}</svg>`;
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await image.decode();
@@ -640,7 +656,7 @@ async function poster() {
 }
 
 async function share(blob) {
-  const file = new File([blob], "my-retold-comic.png", { type: "image/png" });
+  const file = new File([blob], "my-betaal-comic.png", { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file] }).catch((error) => {
       if (error.name !== "AbortError") throw new Error("Sharing didn't work. Try again.");
@@ -668,10 +684,9 @@ function today() {
   if (recap) return strip();
   const s = show(
     "today",
-    `${HOME}<div class="top"><h1>Your day</h1><p>What did you read today? You've got one minute.</p></div>
-    <div class="grow scroll" style="padding:0 16px"><div class="cap" aria-live="polite">Say it out loud, in any language. I'll turn it into a strip.</div></div>
-    <div class="talk"><div class="bg"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMax slice">${fade("#ffc91f", "#f2a900")}</svg></div><div class="pal">${friend("look")}</div>
-    <div class="side" style="justify-content:center"><button class="btn">● Start my minute</button><button class="link">Type instead</button></div></div>`,
+    `${night(0, 0, 0)}${bar("Your day")}
+    <div class="minute grow"><div class="moon"></div><div class="pal">${betaal("look")}</div><div class="say"><div class="bubble" aria-live="polite">What did you read today? You've got one minute.</div></div></div>
+    <div class="side"><button class="btn"><i></i>Start my minute</button><button class="link">Type instead</button></div>`,
   );
   const button = $(".btn", s);
   const clips = [];
@@ -691,10 +706,10 @@ function today() {
     const data = new FormData();
     for (const clip of await Promise.all(clips.splice(0))) data.append("clips", clip, "clip.wav");
     if (![...data.keys()].length) {
-      button.textContent = "● Start my minute";
+      button.innerHTML = "<i></i>Start my minute";
       return toast("I didn't hear anything. Try again?");
     }
-    button.textContent = "● Start my minute";
+    button.innerHTML = "<i></i>Start my minute";
     await make(data);
   };
   button.onclick = async () => {
@@ -702,11 +717,12 @@ function today() {
     await busy(button, () => listen((clip) => clips.push(clip)));
     if (!listener) return;
     let left = 60;
-    button.textContent = `● Done (${left})`;
+    button.innerHTML = `<i></i>Done (${left})`;
     clock = setInterval(() => {
       if (!s.isConnected) return clearInterval(clock);
       left -= 1;
-      button.textContent = `● Done (${left})`;
+      button.innerHTML = `<i></i>Done (${left})`;
+      s.style.setProperty("--spent", 1 - left / 60); // The moon is the clock.
       if (left <= 0) end();
     }, 1000);
   };
@@ -714,7 +730,7 @@ function today() {
     event.currentTarget.remove();
     clearInterval(clock);
     stopListening();
-    $(".cap", s).outerHTML = '<textarea rows="5" aria-label="What you read today" placeholder="Today I read..."></textarea>';
+    $(".minute", s).insertAdjacentHTML("beforeend", '<textarea rows="5" aria-label="What you read today" placeholder="Today I read..."></textarea>');
     $("textarea", s).focus();
     button.textContent = "Make my strip";
     button.onclick = () => {
@@ -728,8 +744,8 @@ function today() {
 function strip() {
   const s = show(
     "today",
-    `${HOME}<div class="top"><h1>Today's strip</h1><p>You had one minute. This is what you said.</p></div>
-    <div class="strip grow scroll">${recap.strip.map(({ caption, scene }) => `<div class="cell slam">${picture(scene, true)}<div class="cap">${esc(caption)}</div></div>`).join("")}</div>
+    `${night(0, 0, 0)}${bar("Today's strip")}
+    <div class="strip grow scroll">${recap.strip.map(({ caption, scene }) => `<div class="cell slam">${picture(scene, true)}<p>${esc(caption)}</p></div>`).join("")}</div>
     <button class="go">Send to my club</button>`,
   );
   $(".go", s).onclick = (event) => sendToClub(event.currentTarget, recap.id);
@@ -750,7 +766,8 @@ async function club() {
   }
   const s = show(
     "club",
-    `${back("#8fb2ef", "#4d86dd")}${HOME}<div class="in grow scroll"><h1>${invited ? "Join the club" : "Book club"}</h1><div class="cap">Read with your friends. Every page anyone tells goes into one comic you all make together. No spoilers: a friend's page stays shut until you've read it too.</div>
+    `${night(0, 0, 0)}${bar(invited ? "Join the club" : "Book club")}<div class="in grow scroll"><div class="plank"></div>${hanging("look", "Bring your friends! Every page you all tell goes into one comic.")}
+    <p>No spoilers: a friend's page stays shut until you've read it too.</p>
     <form><input type="text" id="name" maxlength="20" placeholder="Your name" aria-label="Your name" autocomplete="given-name" required>
       <input type="text" id="code" maxlength="8" placeholder="Club code" aria-label="Club code, if you have one" value="${esc(invited)}" autocapitalize="characters" autocomplete="off">
       <button class="go">${invited ? "Join" : "Start or join"}</button><p>No code? Leave it empty and I'll start a club for you.</p></form></div>`,
@@ -773,21 +790,22 @@ async function club() {
 function clubView(view) {
   const left = Math.max(0, view.goal - view.pages);
   const card = (name, right, latest, mine) =>
-    `<div class="card ${mine ? "me" : ""}">${latest?.scene ? picture(latest.scene) : single(null)}<div class="who"><span>${esc(name)}</span><span>${esc(right)}</span></div>
-    <p style="padding:2px 9px 4px;font-size:15px">${latest ? (latest.locked ? `Read ${esc(latest.title)} to see it` : esc(latest.title)) : "Nothing yet"}</p></div>`;
+    `<div class="card ${mine ? "me" : ""}"><span class="art">${latest?.scene ? picture(latest.scene) : '<span class="new">?</span>'}</span><b>${esc(name)}${right === "" ? "" : `<em>${esc(right)}</em>`}</b>
+    <small>${latest ? (latest.locked ? `Read ${esc(latest.title)} to see it` : esc(latest.title)) : "Nothing yet"}</small></div>`;
   const s = show(
     "club",
-    `${back("#8fb2ef", "#4d86dd")}${HOME}<div class="in grow scroll"><h1>${esc(view.name)}</h1><div class="cap"><b>${view.pages} of ${view.goal} pages told.</b><div class="bar"><i style="width:${Math.min(100, (view.pages / view.goal) * 100)}%"></i></div>
-      ${left ? `${left} more this week and your comic goes to print.` : "Your comic is ready. You all made this."} ${view.points} points together.</div>
-    <div class="grid">${view.members.map((member) => card(member.me ? "You" : member.name, member.points, member.latest, member.me)).join("")}</div>
-    ${view.issue ? `<h1>This week's issue</h1><div class="grid">${view.issue.map((item) => card(item.name, "", item, false)).join("")}</div>` : ""}</div>
-    <button class="link bang" id="invite" style="font-size:22px">Invite a friend (${esc(view.code)})</button><button class="go">Tell a page!</button>`,
+    `${night(312, 610, view.members.length < 2 && !view.issue ? 56 : 0)}${bar(view.name)}<div class="in grow scroll"><div class="goal"><p><b>${view.pages} of ${view.goal}</b> pages this week<span>${view.points} points</span></p><div class="meter"><i style="width:${Math.min(100, (view.pages / view.goal) * 100)}%"></i></div></div>
+    <div class="grid">${view.members.map((member) => card(member.me ? "You" : member.name, member.points, member.latest, member.me)).join("")}
+      <button class="card" id="invite"><span class="art"><span class="new">+</span></span><b>Invite a friend</b><small>Code ${esc(view.code)}</small></button></div>
+    ${view.issue ? `<h2>This week's issue</h2><div class="grid">${view.issue.map((item) => card(item.name, "", item, false)).join("")}</div>` : ""}
+    <div class="plank"></div>${hanging(left ? "look" : "glee", left ? `${left} more ${left === 1 ? "page" : "pages"} and your comic goes to print!` : "It's ready! You all made this.")}</div>
+    <button class="go">Tell a page</button>`,
   );
   $(".go", s).onclick = cover;
   $("#invite", s).onclick = async () => {
     const url = `${location.origin}/?club=${view.code}`;
     try {
-      if (navigator.share) await navigator.share({ title: "Join my Retold club", url });
+      if (navigator.share) await navigator.share({ title: "Join my Betaal club", url });
       else {
         await navigator.clipboard.writeText(url);
         toast("Link copied. Send it to a friend.");
@@ -799,6 +817,7 @@ function clubView(view) {
 }
 
 /* ---------- go ---------- */
+wake();
 try {
   hello = await api("hello", null, { method: "GET" });
 } catch (error) {

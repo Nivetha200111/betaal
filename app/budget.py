@@ -54,7 +54,7 @@ class Budget:
     def check(self) -> None:
         """Called before anything that costs credits."""
         if self.used >= self.daily:
-            raise SpentError("Retold has used up its credits for today. Come back tomorrow.")
+            raise SpentError("Betaal has used up its credits for today. Come back tomorrow.")
         if self._visitors.get(visitor.get(), 0) >= self.each:
             raise SpentError("That's a lot of reading for one day! Come back tomorrow.")
 

@@ -1,4 +1,4 @@
-"""One passage, told back to a friend. Each part becomes a panel on the next page of that book's comic."""
+"""One passage, told back to Betaal. Each part becomes a panel on the next page of that book's comic."""
 
 import secrets
 import time
@@ -19,7 +19,7 @@ class Part:
     ask: str
     told: bool = False
     fixed: bool = False
-    # What the friend made up in its place, if the reader skipped it.
+    # What Betaal made up in its place, if the reader skipped it.
     wrong: dict | None = None
     # The same point with no details, so a loose retelling still counts.
     gist: str = ""
@@ -67,7 +67,7 @@ class Game(Item):
         return sum(PART_POINTS * part.told + FIX_POINTS * part.fixed for part in self.parts)
 
     def result(self) -> dict:
-        """The finished comic page. The friend has filled in whatever the reader left out, so there are no gaps."""
+        """The finished comic page. Betaal has filled in whatever the reader left out, so there are no gaps."""
         return {"title": self.title, "panels": [part.scene for part in self.parts], "points": self.points, "said": self.telling}
 
 

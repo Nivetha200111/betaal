@@ -1,6 +1,6 @@
 """Turn a scan, a pasted text or a web page into one short passage.
 
-Retold takes passages, never whole books: a passage is capped at about two pages.
+Betaal takes passages, never whole books: a passage is capped at about two pages.
 """
 
 import io

@@ -1,4 +1,4 @@
-"""Retold: tell a friend about your book as you read it, and it becomes that book's comic."""
+"""Betaal: tell him about your book as you read it, and it becomes that book's comic."""
 
 import asyncio
 import io
@@ -22,7 +22,7 @@ from .game import RECAP_POINTS, SURE, Game, Recap, Shelf
 from .sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
 
 STATIC = Path(__file__).parent / "static"
-MOST_GAPS = 2  # How many forgotten parts the friend makes up before the page is finished.
+MOST_GAPS = 2  # How many forgotten parts Betaal makes up before the page is finished.
 MOST_CLIPS = 4
 MAX_WAV_BYTES = 960_000
 MAX_REQUEST_BYTES = passage.MAX_FILE_BYTES + 100_000
@@ -122,7 +122,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         clubs.close()
         budget.close()
 
-    app = FastAPI(title="Retold", lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title="Betaal", lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
@@ -253,7 +253,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
 
     @app.post("/api/passages/{game_id}/say")
     async def say(game_id: str, ask: SayAsk):
-        """Read out a line, its explanation, or what the friend made up. Never any other text."""
+        """Read out a line, its explanation, or what Betaal made up. Never any other text."""
         game, language, friend = game_of(game_id), language_of(ask.language), False
         if ask.part is not None:
             wrong = game.parts[ask.part].wrong if ask.part < len(game.parts) else None
@@ -283,7 +283,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
 
     @app.post("/api/passages/{game_id}/finish")
     async def finish(game_id: str):
-        """The friend draws what the reader skipped, wrongly."""
+        """Betaal draws what the reader skipped, wrongly."""
         game = game_of(game_id)
         if not any(part.told for part in game.parts):
             raise HTTPException(409, "Tell me at least one thing that happened first.")

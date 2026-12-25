@@ -1,5 +1,5 @@
 [project]
-name = "retold"
+name = "betaal"
 version = "0.1.0"
 description = "Read something, tell it back out loud, and it becomes your own comic"
 requires-python = ">=3.11"
