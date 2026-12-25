@@ -4,7 +4,8 @@ const RATE = 16000;
 const LONGEST_MS = 26000;
 const PAUSE_MS = 750;
 
-let context, playing;
+let context;
+const playing = [];
 
 /** Must run inside a tap, or phones refuse to play sound. */
 export async function unlock() {
@@ -12,27 +13,62 @@ export async function unlock() {
   await context.resume();
 }
 
-/** Plays a clip, stopping whatever was playing. Resolves when it ends. */
-/** Plays a clip. A pitch above 1 makes the voice higher and a little quicker. */
-export async function play(bytes, pitch = 1) {
+const PITCH = 1.15;
+let room;
+/** A small hollow room for Betaal to haunt. */
+function haunt() {
+  if (room) return room;
+  const length = Math.round(context.sampleRate * 1.1);
+  const echo = context.createBuffer(1, length, context.sampleRate);
+  const samples = echo.getChannelData(0);
+  for (let i = 0; i < length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp((-4.6 * i) / length);
+  room = context.createConvolver();
+  room.buffer = echo;
+  const wet = context.createGain();
+  wet.gain.value = 0.22;
+  room.connect(wet).connect(context.destination);
+  return room;
+}
+
+/** Plays a clip, stopping whatever was playing. Resolves when it ends.
+ *  Betaal is a ghost: he's played higher, with an echo and a second, slightly flat voice just behind him. */
+export async function play(bytes, ghost = false) {
   const buffer = await context.decodeAudioData(bytes);
+  hush();
+  const voice = (rate, loud, wait) => {
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    gain.gain.value = loud;
+    source.connect(gain).connect(context.destination);
+    if (ghost) gain.connect(haunt());
+    source.start(context.currentTime + wait);
+    playing.push(source);
+    return source;
+  };
+  const main = voice(ghost ? PITCH : 1, 1, 0);
+  if (ghost) voice(PITCH * 0.982, 0.24, 0.026);
+  await new Promise((done) => (main.onended = done));
+}
+
+let laugh;
+/** "Eeehheeehhheeee!" His giggle, made ahead of time from his own voice. */
+export async function giggle() {
+  laugh ??= fetch("/static/betaal/giggle.mp3").then((file) => file.arrayBuffer());
+  await unlock();
+  const buffer = await context.decodeAudioData((await laugh).slice(0));
   hush();
   const source = context.createBufferSource();
   source.buffer = buffer;
-  source.playbackRate.value = pitch;
   source.connect(context.destination);
-  playing = source;
   source.start();
+  playing.push(source);
   await new Promise((done) => (source.onended = done));
 }
 
 export function hush() {
-  try {
-    playing?.stop();
-  } catch {
-    // It had already ended.
-  }
-  playing = null;
+  for (const source of playing.splice(0)) source.stop();
 }
 
 async function toWav(blob) {

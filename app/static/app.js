@@ -1,6 +1,6 @@
 import { KING_DEFS, NIGHT_DEFS, betaal, king, night, wake } from "/static/cast.js";
 import { DEFS, blank, esc, page, picture, sfx, single } from "/static/kit.js";
-import { Listener, hush, play, unlock } from "/static/audio.js";
+import { Listener, giggle, hush, play, unlock } from "/static/audio.js";
 
 const $ = (q, root = document) => root.querySelector(q);
 const $$ = (q, root = document) => [...root.querySelectorAll(q)];
@@ -228,6 +228,7 @@ function cover() {
   $("#to-club", s).onclick = club;
   $("#to-shelf", s).onclick = shelf;
   if (book) $("#now", s).onclick = () => (told ? story(book) : shelf());
+  $(".pal", s).onclick = () => giggle().catch(() => {}); // Poke him.
   if (!me.met) ask(s);
 }
 
@@ -392,7 +393,7 @@ function read() {
     await unlock();
     // The line itself, or the explanation when it is in the reader's own language.
     const ask = shown?.line === line && shown.language !== "en-IN" ? shown : { line };
-    await busy(button, async () => play(await spoken(ask), pitchOf(ask)), "Wait...");
+    await busy(button, async () => play(await spoken(ask), haunted(ask)), "Wait...");
   };
   $(".go", s).onclick = tell;
 }
@@ -508,9 +509,8 @@ function tell() {
 
 /** A spoken line. Kept for this visit, so hearing it again is instant and costs nothing. */
 const clips = new Map();
-const BETAAL_PITCH = 1.15;
 /** The page is read in the reader's voice. Everything else is Betaal talking. */
-const pitchOf = (ask) => ("part" in ask || (ask.how || "read") !== "read" ? BETAAL_PITCH : 1);
+const haunted = (ask) => "part" in ask || (ask.how || "read") !== "read";
 async function spoken(ask) {
   const key = `${game.id} ${JSON.stringify(ask)}`;
   if (!clips.has(key)) clips.set(key, await api(`passages/${game.id}/say`, ask, { raw: true }));
@@ -530,6 +530,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
   const bubble = $(".bubble", s);
   let typing = false;
   const settle = (picture, words, face) => {
+    s.dataset.heard = "1";
     $(".panel", s).outerHTML = `<div class="panel slam">${single(picture)}</div>`;
     $(".pal", s).innerHTML = betaal(face);
     $(".crown", s).innerHTML = king();
@@ -552,7 +553,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
   const speak = async () => {
     // Not busy(): while it listens, the same button is the stop button.
     if (button.dataset.on) return;
-    button.dataset.on = "1";
+    button.dataset.on = s.dataset.heard = "1"; // He doesn't talk over the reader.
     $(".crown", s).innerHTML = king("shout");
     try {
       const clip = await oneAnswer(button);
@@ -589,7 +590,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
 
 function gap(gaps) {
   const [first, ...rest] = gaps;
-  question({
+  const s = question({
     top: "You skipped a bit, so...",
     scene: first.scene,
     says: first.line,
@@ -603,7 +604,13 @@ function gap(gaps) {
     giveUp: () => api(`passages/${game.id}/reveal/${first.part}`),
     next: () => (rest.length ? gap(rest) : done()),
   });
-  if (!hello.demo) spoken({ part: first.part }).then((clip) => play(clip, BETAAL_PITCH)).catch(() => {});
+  // He giggles while his lie is on its way.
+  const lie = hello.demo ? null : spoken({ part: first.part }).catch(() => null);
+  giggle()
+    .catch(() => {})
+    .then(() => lie)
+    .then((clip) => clip && s.isConnected && !s.dataset.heard && play(clip, true))
+    .catch(() => {});
 }
 
 async function done() {
