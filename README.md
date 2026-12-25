@@ -26,7 +26,7 @@ At the start it asks what you're reading for: exams, work, a new language or you
 | **Sarvam 105B** | Picks what's worth remembering, explains lines, invents the friend's nonsense, and describes each panel |
 | **Saaras v4** | Hears the telling, in mixed languages |
 | **Sarvam Prism** | Decides which parts you really told |
-| **Mayura** | Puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
+| **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices the friend |
 
 No image generator is involved. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks.

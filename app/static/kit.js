@@ -85,18 +85,22 @@ const PLACE={
 const wrap=(text,most)=>{const out=[];for(const word of String(text).split(/\s+/)){if(out.length&&(out.at(-1)+' '+word).length<=most)out[out.length-1]+=' '+word;else out.push(word)}return out.slice(0,3)};
 
 /** Draw any scene. Panels are 200 tall and 240 or 380 wide. */
-export function scene(s,w=240,h=200){
- const who=(s.who||[]).slice(0,2),say=s.say?wrap(s.say,13).map(esc):null,sound=esc(s.sound||'');
- const size=who.length>1?w>300?98:80:112,ground=h*.94,warm=!['night','sea','cave','rain','space','city'].includes(s.place)&&!(s.place==='burst'&&s.mood!=='happy');
+/** `box` is the part of the drawing a slanted panel really shows: its top left, top right, bottom right and bottom left. */
+export function scene(s,w=240,h=200,box=[0,w,w,0]){
+ const [tl,tr,br,bl]=box,who=(s.who||[]).slice(0,2),lines=s.say?wrap(s.say,13).map(esc):null,sound=esc(s.sound||''),wide=w>300;
+ const size=who.length>1?Math.min(wide?98:80,(br-bl)*.4):112,ground=h*.94,warm=!['night','sea','cave','rain','space','city'].includes(s.place)&&!(s.place==='burst'&&s.mood!=='happy');
+ const long=t=>t.replace(/&#\d+;/g,'.').length,across=f=>bl+(br-bl)*f;
  let out=(PLACE[s.place]||PLACE.burst)(w,h,TINT[s.mood]||TINT.calm);
- const spot=who.length>1?[w*.29,w*.73]:[say&&w<300?w*.62:w*.55];
+ const spot=who.length>1?[across(.27),across(.74)]:[across(.56)];
  who.forEach((e,i)=>{out+=`<ellipse cx="${spot[i]}" cy="${ground-4}" rx="${size*.46}" ry="9" fill="${K}" opacity=".55"/><g transform="translate(${spot[i]} ${ground-size*.16}) ${i?'scale(-1 1)':''} rotate(${i?4:-4})"><text font-size="${size}" text-anchor="middle" filter="url(#${warm?'inkB':'inkR'})">${esc(e)}</text></g>`});
  if(s.mood==='angry'||s.mood==='tense')out+=line(`M8 ${h-60}l22-8M6 ${h-40}l26-4M${w-8} ${h-64}l-22-8M${w-6} ${h-44}l-26-4`);
- if(sound){const alone=!who.length,fit=Math.min(alone?74:46,(w-34)/(sound.replace(/&#\d+;/g,'.').length*.5));out+=sfx(sound,w/2,alone?h*.6:say?h-14:46,fit,Y,-6)}
- if(say){const width=Math.min(w-24,Math.max(...say.map(l=>l.replace(/&#\d+;/g,'.').length))*9.4+34);out+=bub(say,10,9,width,[spot[0]-size*.28,ground-size*.62],18)}
+ const room=tr-tl-20,font=lines?Math.min(18,(room-30)/(Math.max(...lines.map(long))*.52)):0,width=lines?Math.min(room,Math.max(...lines.map(long))*font*.52+32):0;
+ // A small panel has room for a bubble or a sound, not both on top of somebody's face.
+ if(sound&&(!lines||wide)){const alone=!who.length,free=lines?room-width-24:tr-tl-34,fit=Math.min(alone?74:46,free/(long(sound)*.5));if(fit>13)out+=sfx(sound,lines?tr-12-free/2:(tl+tr)/2,alone?h*.6:wide?66:46,fit,Y,-6)}
+ if(lines)out+=bub(lines,tl+10,11,width,[spot[0]-size*.2,ground-size*.72],font);
  return out;
 }
-const panel=(k,wide)=>k.art&&ART[k.art]?k.art==='c'&&!wide?`<g transform="translate(-128 0)">${ART.c(1)}</g>`:wide&&k.art!=='c'?`<g transform="translate(0 -46) scale(1.585)">${ART[k.art](1)}</g>`:ART[k.art]():scene(k,wide?380:240);
+const panel=(k,wide,box)=>k.art&&ART[k.art]?k.art==='c'&&!wide?`<g transform="translate(-128 0)">${ART.c(1)}</g>`:wide&&k.art!=='c'?`<g transform="translate(0 -46) scale(1.585)">${ART[k.art](1)}</g>`:ART[k.art]():scene(k,wide?380:240,200,box);
 /** One scene as a picture, without its speech bubble. */
 export function picture(k,wide){const w=wide?380:240;return `<svg viewBox="0 ${wide?22:0} ${w} ${wide?156:200}" width="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${k.art?panel(k,wide):scene({...k,say:''},w)}</svg>`}
 /* the page you make: a blank panel for each part, until you tell it */
@@ -107,7 +111,7 @@ const LAYOUT={
  5:[...ROW1,{p:'12,205 378,205 378,372 12,392',at:[8,200,.985],wide:1},{p:'12,403 182,394 206,590 12,590',at:[0,390,1.02]},{p:'194,393 378,383 378,590 218,590',at:[180,378,1.07]}],
 };
 /** A comic page. Each panel is a scene, or null while it's blank. `fresh` lists the ones that have just landed. */
-export function page(panels,fresh=[],at='width="100%"'){const n=++made;return `<svg class="page" viewBox="0 0 390 602" ${at} role="img" aria-label="${panels.filter(Boolean).length} of ${panels.length} panels drawn">${LAYOUT[panels.length].map((l,i)=>{const k=panels[i],pts=l.p.split(' ').map(q=>q.split(',').map(Number)),mx=pts.reduce((a,q)=>a+q[0],0)/4,my=pts.reduce((a,q)=>a+q[1],0)/4;return `<g class="${fresh.includes(i)?'slam':''}"><clipPath id="p${n}-${i}"><polygon points="${l.p}"/></clipPath><g clip-path="url(#p${n}-${i})">${k?`<g transform="translate(${l.at[0]} ${l.at[1]}) scale(${l.at[2]})">${panel(k,l.wide)}</g>`:`<rect width="390" height="602" fill="#fffaf0"/><rect width="390" height="602" fill="url(#db)" opacity=".16"/><text x="${mx}" y="${my+30}" font-family="Bangers" font-size="86" text-anchor="middle" fill="none" stroke="#7fa6e6" stroke-width="4">?</text>`}</g><polygon points="${l.p}" fill="none" stroke="${K}" stroke-width="6" stroke-linejoin="round" filter="url(#ink)"/></g>`}).join('')}</svg>`}
+export function page(panels,fresh=[],at='width="100%"'){const n=++made;return `<svg class="page" viewBox="0 0 390 602" ${at} role="img" aria-label="${panels.filter(Boolean).length} of ${panels.length} panels drawn">${LAYOUT[panels.length].map((l,i)=>{const k=panels[i],pts=l.p.split(' ').map(q=>q.split(',').map(Number)),box=pts.map(q=>Math.max(0,Math.min(l.wide?380:240,(q[0]-l.at[0])/l.at[2]))),mx=pts.reduce((a,q)=>a+q[0],0)/4,my=pts.reduce((a,q)=>a+q[1],0)/4;return `<g class="${fresh.includes(i)?'slam':''}"><clipPath id="p${n}-${i}"><polygon points="${l.p}"/></clipPath><g clip-path="url(#p${n}-${i})">${k?`<g transform="translate(${l.at[0]} ${l.at[1]}) scale(${l.at[2]})">${panel(k,l.wide,box)}</g>`:`<rect width="390" height="602" fill="#fffaf0"/><rect width="390" height="602" fill="url(#db)" opacity=".16"/><text x="${mx}" y="${my+30}" font-family="Bangers" font-size="86" text-anchor="middle" fill="none" stroke="#7fa6e6" stroke-width="4">?</text>`}</g><polygon points="${l.p}" fill="none" stroke="${K}" stroke-width="6" stroke-linejoin="round" filter="url(#ink)"/></g>`}).join('')}</svg>`}
 /** One panel on its own. A missing scene is a blank panel. */
 export function single(k,w=240,h=200){const n=++made;return `<svg viewBox="0 0 ${w} ${h}" width="100%" aria-hidden="true"><clipPath id="p${n}"><polygon points="6,12 ${w-4},5 ${w-9},${h-5} 10,${h-10}"/></clipPath><g clip-path="url(#p${n})">${k?`<g transform="scale(${w/240} ${w/240})">${panel(k)}</g>`:`<rect width="${w}" height="${h}" fill="#fffaf0"/><rect width="${w}" height="${h}" fill="url(#db)" opacity=".16"/><text x="${w/2}" y="${h/2+34}" font-family="Bangers" font-size="96" text-anchor="middle" fill="none" stroke="#7fa6e6" stroke-width="4">?</text>`}</g><polygon points="6,12 ${w-4},5 ${w-9},${h-5} 10,${h-10}" fill="none" stroke="${K}" stroke-width="6" stroke-linejoin="round" filter="url(#ink)"/></svg>`}
 /** Where the first blank panel is, so the reader's voice can scribble in it. */

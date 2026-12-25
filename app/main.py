@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from . import links, passage
 from .brain import SAMPLE, Brain, DemoBrain
 from .clubs import ClubError, Clubs
-from .game import RECAP_POINTS, SURE, Game, Recap, Shelf
+from .game import RECAP_POINTS, SURE, Game, Part, Recap, Shelf
 from .sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
 
 STATIC = Path(__file__).parent / "static"
@@ -205,7 +205,8 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
                         if pages > passage.MAX_PDF_PAGES:
                             raise HTTPException(413, "Passages only, up to two pages. Pick the part you just read.")
                     limit.take()
-                    text = passage.tidy(await brain.read_page(kind[0], data, kind[1]))
+                    page = await brain.read_page(kind[0], data, kind[1])
+                    title, text = passage.heading(page), passage.tidy(page)
                 else:
                     try:
                         text = passage.tidy(data.decode("utf-8"))
@@ -272,7 +273,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
             game.heard.append(said)
             if game.missing:
                 limit.take()
-                new = game.tell(await brain.judge(game.telling, game.missing))
+                new = game.tell(await brain.judge(game.telling, game.missing, said))
         return {"said": said, "panels": [{"part": i, "scene": game.parts[i].scene} for i in new]}
 
     @app.post("/api/passages/{game_id}/finish")
@@ -297,7 +298,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         right = False
         if said:
             limit.take()
-            right = (await brain.judge(said, {0: game.parts[part].text})).get(0, 0) >= SURE
+            right = (await brain.judge(said, {0: game.parts[part]})).get(0, 0) >= SURE
         if right:
             game.parts[part].fixed = True
             game.heard.append(said)
@@ -325,7 +326,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         if not said:
             return {"said": "", "right": False}
         limit.take()
-        return {"said": said, "right": (await brain.judge(said, {0: part})).get(0, 0) >= SURE}
+        return {"said": said, "right": (await brain.judge(said, {0: Part(part, {}, "")})).get(0, 0) >= SURE}
 
     @app.post("/api/today")
     async def today(clips: Annotated[list[UploadFile] | None, File()] = None, text: Typed = ""):

@@ -234,7 +234,7 @@ class Chatty:
         self.answers = list(answers)
         self.asked = []
 
-    async def chat(self, system, user, as_json=False):
+    async def chat(self, system, user, schema, example):
         self.asked.append(system)
         return self.answers.pop(0)
 
@@ -246,15 +246,37 @@ async def test_the_model_can_be_messy():
     assert title == "Fish" and len(parts) == 3
     assert parts[0].scene == {"place": "burst", "who": ["🐟"], "sound": "SPLASH!!", "say": "", "mood": "calm"}
     with pytest.raises(SarvamError):
-        await Brain(Chatty('{"parts": "none"}')).parts(["Something else."])
+        await Brain(Chatty(*['{"parts": "none"}'] * 3)).parts(["Something else."])
 
 
-async def test_every_forgotten_part_needs_a_made_up_line():
+async def test_the_friend_never_tells_the_true_version():
     from app.game import Game
 
-    game = Game("T", ["x"], [Part("a", {}, "?"), Part("b", {}, "?")])
-    with pytest.raises(SarvamError):
-        await Brain(Chatty('{"lines": [{"part": 0, "line": "And then", "scene": {}}, {"part": true, "line": "no"}]}')).make_up(game, [0, 1])
+    game = Game("T", ["x"], [Part("A cat fell.", {}, "What fell?"), Part("b", {}, "?")])
+    # The model gave the truth for one part and skipped the other.
+    await Brain(Chatty(*['{"lines": [{"part": 0, "line": "And then a cat fell", "scene": {}}]}'] * 3)).make_up(game, [0, 1])
+    for part in game.parts:
+        assert part.wrong["line"].endswith("showed up!") and part.wrong["scene"]["who"] != ["💬"]
+
+
+async def test_an_answer_that_copies_its_instructions_is_asked_again():
+    copied = '{"text": "Tell them the reason behind it, or what it hints at."}'
+    said = await Brain(Chatty(copied, '{"text": "He wants their leftovers."}')).reason("A line.", "A line.")
+    assert said["text"] == "He wants their leftovers."
+
+
+class Judge:
+    """Says yes to a part only when a text holds the word "tea"."""
+
+    async def translate(self, text, source, target):
+        return "She made the tea early."
+
+    async def decide(self, state, questions):
+        return {key: 0.9 if "tea" in state else 0.1 for key in questions}
+
+
+async def test_a_telling_is_judged_in_english_too():
+    assert await Brain(Judge()).judge("அவ சீக்கிரமா போட்டா", {0: Part("She made tea.", {}, "?")}) == {0: 0.9}
 
 
 @pytest.mark.parametrize(
@@ -268,8 +290,8 @@ async def test_private_links_are_refused(url):
 
 
 async def test_what_the_reading_is_for_reaches_the_model():
-    chatty = Chatty('{"text": "Plainly."}', '{"text": "Because."}')
-    await Brain(chatty).explain("A line.", "A line.", "exams")
+    chatty = Chatty('{"text": "Plainly, it rained.", "word": "wet", "means": "soaked"}', '{"text": "Because."}')
+    await Brain(chatty).explain("The road was wet.", "The road was wet.", "exams")
     await Brain(chatty).reason("A line.", "A line.", "work")
     assert "studying for exams" in chatty.asked[0] and "read for work" in chatty.asked[1]
 

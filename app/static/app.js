@@ -144,6 +144,16 @@ function show(id, html) {
   window.scrollTo(0, 0);
   return $(`#${id}`);
 }
+/** Shrinks long text until it fits its balloon. Tamil and Malayalam run longer than English. */
+function snug(box, again = true) {
+  box.style.fontSize = "";
+  for (let size = parseFloat(getComputedStyle(box).fontSize); size > 13 && box.scrollHeight > box.clientHeight + 1; ) {
+    box.style.fontSize = `${(size -= 1)}px`;
+  }
+  // A language's letters load the first time they are used, and change the size of the text.
+  if (again) document.fonts.ready.then(() => box.isConnected && snug(box, false));
+}
+
 const back = (paper, dot) => `<div class="bg"><svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">${fade(paper, dot)}</svg></div>`;
 const HOME = '<button class="home" aria-label="Back to the cover">X</button>';
 
@@ -285,6 +295,7 @@ function learn() {
       if (mine !== latest) return;
       shown = { line: asked, how, language };
       bubble.innerHTML = `${told.word ? `<b>${esc(told.word)} = ${esc(told.means)}</b>` : ""}${esc(told.text)}`;
+      snug(bubble);
       const at = told.word ? game.lines[asked].toLowerCase().indexOf(told.word.toLowerCase()) : -1;
       if (at >= 0) {
         const text = game.lines[asked];
@@ -376,7 +387,10 @@ function tell() {
     line = line.then(async () => {
       try {
         const heard = await api(`passages/${game.id}/tell`, said(await clip, text));
-        if (heard.said) cap.textContent = heard.said;
+        if (heard.said) {
+          cap.textContent = heard.said;
+          snug(cap);
+        }
         for (const { part, scene } of heard.panels) game.panels[part] = scene;
         if (heard.panels.length) {
           draw(heard.panels.map((panel) => panel.part));

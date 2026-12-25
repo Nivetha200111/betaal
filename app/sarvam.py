@@ -28,6 +28,7 @@ READER_VOICE = "shalini_en_companion"
 FRIEND_VOICE = "dev_en_conversational"
 
 RETRY_STATUSES = {429, 500, 502, 503}
+RETRY_WAITS = (0, 0.4, 1.5)
 SCAN_WAIT_SECONDS = 75
 SCAN_DONE = {"completed", "partially_completed"}
 SCAN_FAILED = {"failed", "rejected"}
@@ -70,17 +71,16 @@ class Sarvam:
         await self._plain.aclose()
 
     async def _send(self, stage: str, method: str, path: str, **kwargs) -> dict:
-        """One call, with one retry on a busy or failing server."""
+        """One call, tried again if the server is busy or failing."""
         problem = ""
-        for attempt in range(2):
-            if attempt:
-                await asyncio.sleep(0.4)
+        for wait in RETRY_WAITS:
+            await asyncio.sleep(wait)
             try:
                 response = await self._http.request(method, path, **kwargs)
             except httpx.HTTPError as error:
                 problem = type(error).__name__
                 continue
-            if response.status_code == 200:
+            if response.is_success:
                 try:
                     return response.json()
                 except ValueError as error:
@@ -136,17 +136,24 @@ class Sarvam:
         )
         return (body.get("translated_text") or "").strip()
 
-    async def chat(self, system: str, user: str, *, as_json: bool = False, max_tokens: int = 4000) -> str:
-        """One answer from Sarvam 105B."""
+    async def chat(self, system: str, user: str, schema: dict, example: tuple[str, str]) -> str:
+        """One JSON answer from Sarvam 105B, shaped by a schema and shown a question already answered well."""
         payload = {
             "model": "sarvam-105b",
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": example[0]},
+                {"role": "assistant", "content": example[1]},
+                {"role": "user", "content": user},
+            ],
             "temperature": 0.5,
-            "max_tokens": max_tokens,
-            "reasoning_effort": "low",
+            "max_tokens": 4000,
+            "reasoning_effort": "medium",
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "answer", "strict": True, "schema": schema},
+            },
         }
-        if as_json:
-            payload["response_format"] = {"type": "json_object"}
         body = await self._send("think", "POST", "/v2/chat/completions", json=payload, timeout=60)
         try:
             return (body["choices"][0]["message"]["content"] or "").strip()

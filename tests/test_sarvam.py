@@ -97,7 +97,7 @@ def test_a_scan_waits_for_the_page_and_keeps_the_key_to_itself():
             assert "api-subscription-key" not in request.headers
             return httpx.Response(200, content=zipped("page.md", "# Hello"))
         if path.endswith("/parse"):
-            return httpx.Response(200, json={"job_id": "j1"})
+            return httpx.Response(201, json={"job_id": "j1"})  # As the real one replies.
         if path.endswith("/status"):
             return httpx.Response(200, json={"status": states.pop(0)})
         return httpx.Response(200, json={"url": "https://storage.example/out.zip"})

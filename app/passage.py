@@ -19,12 +19,20 @@ _SPLIT = re.compile(r"""(?<=[.!?।])\s+(?=[^\sa-z])|(?<=[.!?।]["”’'])\s+(
 _SHORT = re.compile(r"(?:^|\s)(?:Mr|Mrs|Ms|Dr|St|Prof|vs|No|Fig|[A-Z])\.$")
 
 
+def heading(markdown: str) -> str:
+    """The page's first heading, or nothing."""
+    found = re.search(r"^#{1,6}\s+(.+)$", markdown, re.MULTILINE)
+    return re.sub(r"[*_`#]", "", found[1]).strip()[:60] if found else ""
+
+
 def tidy(markdown: str) -> str:
-    """Plain running text from Markdown: no tables, pictures, headings or marks."""
+    """Plain running text from Markdown: no tables, pictures, headings, page numbers or marks."""
     kept = []
-    for line in markdown.splitlines():
-        line = line.strip()
-        if not line or line.startswith("|") or line.startswith("![") or set(line) <= set("-=*_ "):
+    lines = [line.strip() for line in markdown.splitlines()]
+    body = [line for line in lines if not re.match(r"#{1,6}\s", line)]
+    # A page read as nothing but headings still has something to say.
+    for line in body if any(body) else lines:
+        if not line or line.startswith("|") or line.startswith("![") or set(line) <= set("-=*_ ") or line.isdigit():
             continue
         line = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", line)
         line = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", line)

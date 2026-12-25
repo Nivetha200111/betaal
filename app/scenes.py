@@ -6,10 +6,23 @@ PLACES = ("burst", "day", "night", "sunset", "forest", "cave", "city", "room", "
 MOODS = ("calm", "happy", "tense", "sad", "angry")
 
 ASK = f"""A scene is one comic panel, described as JSON:
-{{"place": one of {", ".join(PLACES)}, "who": [1 or 2 single emoji showing who or what this is about],
+{{"place": one of {", ".join(PLACES)}, "who": [1 or 2 single emoji showing who or what this is about, never empty],
 "sound": "one comic sound-effect word, or empty", "say": "a speech bubble of at most 5 words, or empty",
 "mood": one of {", ".join(MOODS)}}}.
 Use "paper" for facts, money and numbers, and "burst" for ideas and feelings. Vary the places."""
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "place": {"type": "string", "enum": list(PLACES)},
+        "who": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 2},
+        "sound": {"type": "string"},
+        "say": {"type": "string"},
+        "mood": {"type": "string", "enum": list(MOODS)},
+    },
+    "required": ["place", "who", "sound", "say", "mood"],
+    "additionalProperties": False,
+}
 
 
 def _words(value, most: int) -> str:

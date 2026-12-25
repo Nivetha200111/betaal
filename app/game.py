@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 PART_POINTS = 10
 FIX_POINTS = 5
 RECAP_POINTS = 10
-SURE = 0.6
+SURE = 0.62
 
 
 @dataclass
@@ -21,6 +21,8 @@ class Part:
     fixed: bool = False
     # What the friend made up in its place, if the reader forgot it.
     wrong: dict | None = None
+    # The same point with no details, so a loose retelling still counts.
+    gist: str = ""
 
     @property
     def drawn(self) -> bool:
@@ -51,8 +53,8 @@ class Game(Item):
         return " ".join(self.heard)
 
     @property
-    def missing(self) -> dict[int, str]:
-        return {i: part.text for i, part in enumerate(self.parts) if not part.drawn}
+    def missing(self) -> dict[int, Part]:
+        return {i: part for i, part in enumerate(self.parts) if not part.drawn}
 
     def tell(self, chances: dict[int, float]) -> list[int]:
         """Mark the parts the judge is sure about. Returns the new ones."""
