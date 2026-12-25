@@ -15,7 +15,7 @@ ENGLISH = "en-IN"
 # The languages a line can be explained in, each with a Bulbul v4 Flash voice.
 LANGUAGES = {
     "ta-IN": ("Tamil", "meenakshi_ta_narration"),
-    "hi-IN": ("Hindi", "aayan_hi_conversational"),
+    "hi-IN": ("Hindi", "chhavi_hi_kids"),
     "te-IN": ("Telugu", "sravani_te_companion"),
     "kn-IN": ("Kannada", "chaitra_kn_conversation"),
     "ml-IN": ("Malayalam", "anagha_ml_companion"),
@@ -26,7 +26,8 @@ LANGUAGES = {
     "od-IN": ("Odia", "rashmita_or_companion"),
 }
 READER_VOICE = "shalini_en_companion"
-FRIEND_VOICE = "ojas_en_social"
+# Betaal is a cheeky little ghost. The app also plays him a touch higher, see BETAAL_PITCH in static/app.js.
+FRIEND_VOICE = "nupur_en_kids"
 # How fast they talk: 1 is each voice's own speed, which drags in a phone app. Sarvam allows 0.5 to 2.
 READER_PACE = 1.25
 FRIEND_PACE = 1.2

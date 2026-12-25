@@ -265,7 +265,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         elif ask.how == "read":
             text, language = line_of(game, ask.line), ENGLISH
         else:
-            text = (await explained(game, ask.line, ask.how, language))["text"]
+            text, friend = (await explained(game, ask.line, ask.how, language))["text"], True
         budget.check()
         return Response(await brain.speak(text, language, friend), media_type="audio/mpeg")
 

@@ -13,11 +13,13 @@ export async function unlock() {
 }
 
 /** Plays a clip, stopping whatever was playing. Resolves when it ends. */
-export async function play(bytes) {
+/** Plays a clip. A pitch above 1 makes the voice higher and a little quicker. */
+export async function play(bytes, pitch = 1) {
   const buffer = await context.decodeAudioData(bytes);
   hush();
   const source = context.createBufferSource();
   source.buffer = buffer;
+  source.playbackRate.value = pitch;
   source.connect(context.destination);
   playing = source;
   source.start();

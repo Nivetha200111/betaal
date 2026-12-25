@@ -135,7 +135,7 @@ def test_say_only_reads_what_is_in_the_game(live):
     game = start(live)
     say = lambda **what: live.post(f"/api/passages/{game['id']}/say", json=what)
     assert say(line=2).content.decode().endswith("time to hunt again.”")
-    assert say(line=3, how="simple", language="ta-IN").content.decode().startswith("ta-IN|False|யாரோ")
+    assert say(line=3, how="simple", language="ta-IN").content.decode().startswith("ta-IN|True|யாரோ")
     assert say(line=99).status_code == 404
     assert say(part=3).status_code == 404
     tell(live, game, "woke, cubs, hunt, despise")

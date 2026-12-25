@@ -392,7 +392,7 @@ function read() {
     await unlock();
     // The line itself, or the explanation when it is in the reader's own language.
     const ask = shown?.line === line && shown.language !== "en-IN" ? shown : { line };
-    await busy(button, async () => play(await spoken(ask)), "Wait...");
+    await busy(button, async () => play(await spoken(ask), pitchOf(ask)), "Wait...");
   };
   $(".go", s).onclick = tell;
 }
@@ -508,6 +508,9 @@ function tell() {
 
 /** A spoken line. Kept for this visit, so hearing it again is instant and costs nothing. */
 const clips = new Map();
+const BETAAL_PITCH = 1.15;
+/** The page is read in the reader's voice. Everything else is Betaal talking. */
+const pitchOf = (ask) => ("part" in ask || (ask.how || "read") !== "read" ? BETAAL_PITCH : 1);
 async function spoken(ask) {
   const key = `${game.id} ${JSON.stringify(ask)}`;
   if (!clips.has(key)) clips.set(key, await api(`passages/${game.id}/say`, ask, { raw: true }));
@@ -600,7 +603,7 @@ function gap(gaps) {
     giveUp: () => api(`passages/${game.id}/reveal/${first.part}`),
     next: () => (rest.length ? gap(rest) : done()),
   });
-  if (!hello.demo) spoken({ part: first.part }).then(play).catch(() => {});
+  if (!hello.demo) spoken({ part: first.part }).then((clip) => play(clip, BETAAL_PITCH)).catch(() => {});
 }
 
 async function done() {
