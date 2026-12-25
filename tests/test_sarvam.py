@@ -124,3 +124,40 @@ def test_decide_asks_prism_and_reads_every_answer():
     assert call(handler, lambda c: c.decide("said", {"p0": "Did they?"})) == {"p0": 0.9}
     with pytest.raises(SarvamError):
         call(handler, lambda c: c.decide("said", {"p0": "Did they?", "p1": "And?"}))
+
+
+def test_every_call_reports_its_price():
+    spent = []
+    replies = {
+        "/speech-to-text": {"transcript": "ok"},
+        "/text-to-speech": {"audios": [base64.b64encode(b"mp3").decode()]},
+        "/translate": {"translated_text": "ok"},
+        "/v2/chat/completions": {
+            "choices": [{"message": {"content": "{}"}}],
+            "usage": {"prompt_tokens": 100_000, "completion_tokens": 40_000},
+        },
+        "/v2/systemone": {"answers": {"a": {"noul": 1}}, "usage": {"input_tokens": 250_000}},
+    }
+
+    async def use(client):
+        client.spend = lambda credits: spent.append(round(credits, 3))
+        await client.hear(b"\0" * 32_000 * 60)
+        await client.speak("a" * 1000)
+        await client.translate("a" * 500, "auto", ENGLISH)
+        await client.chat("s", "u", {}, ("q", "a"))
+        await client.decide("text", {"a": "?"})
+
+    call(lambda request: httpx.Response(200, json=replies[request.url.path]), use)
+    assert spent == [0.49, 2, 1, 2, 1]
+
+
+def test_a_failed_call_costs_nothing():
+    spent = []
+
+    async def use(client):
+        client.spend = spent.append
+        with pytest.raises(SarvamError):
+            await client.hear(b"RIFF")
+
+    call(lambda request: httpx.Response(500), use)
+    assert spent == []

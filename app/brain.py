@@ -216,8 +216,8 @@ class Brain:
     async def close(self) -> None:
         await self._sarvam.close()
 
-    async def read_page(self, name: str, data: bytes, mime: str) -> str:
-        return await self._sarvam.read_page(name, data, mime)
+    async def read_page(self, name: str, data: bytes, mime: str, pages: int = 1) -> str:
+        return await self._sarvam.read_page(name, data, mime, pages)
 
     async def hear(self, wav: bytes, what: str, turn: int = 0) -> str:
         return await self._sarvam.hear(wav)

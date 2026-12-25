@@ -49,15 +49,28 @@ Phones only allow the microphone on `https` pages, so use a tunnel or a deployed
 | Setting | Default | |
 |---|---|---|
 | `SARVAM_API_KEY` | none | Your Sarvam key |
-| `DAILY_CALLS` | 1500 | Most Sarvam requests in a day, so a public link can't spend all your credits |
-| `DATA_DIR` | `data` | Where club pages are saved |
+| `DAILY_CREDITS` | 80 | Most Sarvam credits spent in a day, by everyone together. A page costs about 2 |
+| `VISITOR_CREDITS` | 30 | Most credits one connection can spend in a day |
+| `VISITOR_HEADER` | none | The header your host puts the visitor's address in, such as `X-Real-IP` |
+| `DATA_DIR` | `data` | Where club pages and the day's spending are saved |
 
 Run the tests with `uv run pytest`.
+
+## Put it online
+
+The [`Dockerfile`](Dockerfile) runs anywhere that keeps one server running with a small disk. For [Railway](https://railway.com), which reads [`railway.json`](railway.json):
+
+1. Create a project from this GitHub repo.
+2. Add a volume mounted at `/data`.
+3. Set `SARVAM_API_KEY`, and `VISITOR_HEADER` to `X-Real-IP`.
+4. Pick the Singapore region, the closest to India, then generate a domain.
+
+Run one copy only, because the page someone is on lives in that server's memory. The day's limit resets at midnight in India.
 
 ## Copyright and privacy
 
 - **Passages only.** Two pages of a PDF, or about 700 words, is the most it takes.
-- **Passages aren't saved.** They stay in memory and are dropped when you finish the page, or after an hour. Recordings aren't saved either. Both are sent to Sarvam to be processed.
+- **Passages aren't saved.** They stay in memory and are dropped when you finish the page, or after an hour. Recordings aren't saved either, and nor are visitors' addresses. Both are sent to Sarvam to be processed.
 - **Clubs never see the book's text.** They see your telling, your points and a panel.
 - **Your progress stays in your browser,** including tomorrow's questions.
 

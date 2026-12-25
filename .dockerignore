@@ -1,0 +1,7 @@
+# Only what the server needs. Keys, scans and drafts never go in.
+*
+!pyproject.toml
+!uv.lock
+!app
+**/__pycache__
+**/.DS_Store

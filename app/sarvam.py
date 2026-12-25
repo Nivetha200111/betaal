@@ -4,6 +4,7 @@ import asyncio
 import base64
 import io
 import zipfile
+from collections.abc import Callable
 
 import httpx
 
@@ -34,6 +35,15 @@ SCAN_DONE = {"completed", "partially_completed"}
 SCAN_FAILED = {"failed", "rejected"}
 MAX_PAGE_TEXT = 2_000_000
 
+# Pay-as-you-go prices in credits, from https://docs.sarvam.ai/api/getting-started/pricing
+PER_SECOND_HEARD = 0.49 / 60
+PER_CHARACTER_SPOKEN = 2 / 1000
+PER_CHARACTER_TRANSLATED = 2 / 1000
+PER_PAGE_READ = 0.5
+PER_TOKEN_IN, PER_TOKEN_OUT = 10 / 1e6, 25 / 1e6
+PER_TOKEN_JUDGED = 4 / 1e6
+WAV_BYTES_PER_SECOND = 32_000
+
 
 class SarvamError(Exception):
     """A Sarvam call failed. `stage` says which one, and is safe to show."""
@@ -57,6 +67,7 @@ def markdown_from_zip(data: bytes) -> str:
 
 class Sarvam:
     def __init__(self, api_key: str, transport: httpx.AsyncBaseTransport | None = None):
+        self.spend: Callable[[float], None] = lambda credits: None  # Told the price of every call that worked.
         self._http = httpx.AsyncClient(
             base_url=BASE_URL,
             headers={"api-subscription-key": api_key},
@@ -99,6 +110,7 @@ class Sarvam:
             files={"file": ("telling.wav", wav, "audio/wav")},
             data={"model": "saaras:v4", "mode": "codemix", "language_code": "unknown"},
         )
+        self.spend(len(wav) / WAV_BYTES_PER_SECOND * PER_SECOND_HEARD)
         return (body.get("transcript") or "").strip()
 
     async def speak(self, text: str, language: str = ENGLISH, friend: bool = False) -> bytes:
@@ -116,6 +128,7 @@ class Sarvam:
                 "output_audio_codec": "mp3",
             },
         )
+        self.spend(len(text[:2500]) * PER_CHARACTER_SPOKEN)
         try:
             return base64.b64decode(body["audios"][0])
         except (KeyError, IndexError, TypeError, ValueError) as error:
@@ -134,6 +147,7 @@ class Sarvam:
                 "mode": "classic-colloquial",
             },
         )
+        self.spend(len(text[:1000]) * PER_CHARACTER_TRANSLATED)
         return (body.get("translated_text") or "").strip()
 
     async def chat(self, system: str, user: str, schema: dict, example: tuple[str, str]) -> str:
@@ -155,6 +169,8 @@ class Sarvam:
             },
         }
         body = await self._send("think", "POST", "/v2/chat/completions", json=payload, timeout=60)
+        usage = body.get("usage") or {}
+        self.spend(usage.get("prompt_tokens", 0) * PER_TOKEN_IN + usage.get("completion_tokens", 0) * PER_TOKEN_OUT)
         try:
             return (body["choices"][0]["message"]["content"] or "").strip()
         except (KeyError, IndexError, TypeError) as error:
@@ -173,12 +189,13 @@ class Sarvam:
             },
             timeout=60,
         )
+        self.spend((body.get("usage") or {}).get("input_tokens", 0) * PER_TOKEN_JUDGED)
         try:
             return {key: float(body["answers"][key]["noul"]) for key in questions}
         except (KeyError, TypeError, ValueError) as error:
             raise SarvamError("judge", "reply missed an answer") from error
 
-    async def read_page(self, name: str, data: bytes, mime: str) -> str:
+    async def read_page(self, name: str, data: bytes, mime: str, pages: int = 1) -> str:
         """The text of a scanned passage, as Markdown, from Document AI."""
         job = await self._send(
             "scan",
@@ -188,6 +205,7 @@ class Sarvam:
             data={"language": ENGLISH, "output_format": "md"},
             timeout=60,
         )
+        self.spend(pages * PER_PAGE_READ)
         job_id = job.get("job_id")
         if not isinstance(job_id, str) or not job_id:
             raise SarvamError("scan", "no job was started")

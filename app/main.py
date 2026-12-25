@@ -3,7 +3,6 @@
 import asyncio
 import io
 import os
-import time
 import wave
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -17,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from . import links, passage
 from .brain import SAMPLE, Brain, DemoBrain
+from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
 from .game import RECAP_POINTS, SURE, Game, Part, Recap, Shelf
 from .sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
@@ -25,6 +25,7 @@ STATIC = Path(__file__).parent / "static"
 MOST_GAPS = 2  # How many forgotten parts the friend makes up before the page is finished.
 MOST_CLIPS = 4
 MAX_WAV_BYTES = 960_000
+MAX_REQUEST_BYTES = passage.MAX_FILE_BYTES + 100_000
 
 TROUBLE = {
     "key": "That needs a Sarvam key. The sample works without one.",
@@ -40,23 +41,6 @@ CSP = (
     "font-src https://fonts.gstatic.com data:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; "
     "img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
 )
-
-
-class DailyLimit:
-    """Stops a public link from spending every credit."""
-
-    def __init__(self, limit: int):
-        self.limit = limit
-        self._day = ""
-        self._used = 0
-
-    def take(self) -> None:
-        today = time.strftime("%Y-%m-%d")
-        if today != self._day:
-            self._day, self._used = today, 0
-        if self._used >= self.limit:
-            raise HTTPException(429, "Retold has used up its credits for today. Come back tomorrow.")
-        self._used += 1
 
 
 def check_wav(audio: bytes) -> None:
@@ -110,16 +94,25 @@ Typed = Annotated[str, Form(max_length=2000)]
 Member = Annotated[str, Header(alias="X-Member")]
 
 
-def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: int | None = None) -> FastAPI:
+def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: Budget | None = None) -> FastAPI:
     load_dotenv()
-    limit = DailyLimit(daily if daily is not None else int(os.getenv("DAILY_CALLS", "1500")))
+    folder = Path(os.getenv("DATA_DIR", "data"))
+    if clubs is None or budget is None:
+        folder.mkdir(parents=True, exist_ok=True)
+    clubs = clubs or Clubs(folder / "clubs.db")
+    budget = budget or Budget(
+        folder / "budget.db", float(os.getenv("DAILY_CREDITS", "80")), float(os.getenv("VISITOR_CREDITS", "30"))
+    )
     if brain is None:
         key = os.getenv("SARVAM_API_KEY", "").strip()
-        brain = Brain(Sarvam(key)) if key else DemoBrain()
-    if clubs is None:
-        folder = Path(os.getenv("DATA_DIR", "data"))
-        folder.mkdir(parents=True, exist_ok=True)
-        clubs = Clubs(folder / "clubs.db")
+        if key:
+            sarvam = Sarvam(key)
+            sarvam.spend = budget.spend
+            brain = Brain(sarvam)
+        else:
+            brain = DemoBrain()
+    # The header a host puts the visitor's address in. Only name one that the host always sets itself.
+    address_header = os.getenv("VISITOR_HEADER", "")
     games, recaps = Shelf(), Shelf()
 
     @asynccontextmanager
@@ -127,12 +120,21 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         yield
         await brain.close()
         clubs.close()
+        budget.close()
 
     app = FastAPI(title="Retold", lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.middleware("http")
     async def headers(request: Request, call_next):
-        response = await call_next(request)
+        address = request.headers.get(address_header, "") if address_header else ""
+        visitor.set(visitor_from(address or (request.client.host if request.client else "")))
+        size = request.headers.get("content-length", "")
+        if request.method == "POST" and not size.isdigit():
+            response = JSONResponse({"detail": "Say how big that is"}, 411)
+        elif size.isdigit() and int(size) > MAX_REQUEST_BYTES:
+            response = JSONResponse({"detail": "That file is too big. One page is plenty."}, 413)
+        else:
+            response = await call_next(request)
         response.headers["Content-Security-Policy"] = CSP
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -144,6 +146,10 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
     async def sarvam_trouble(_: Request, error: SarvamError):
         print(f"Sarvam: {error}", flush=True)  # The stage and status only, never what was said.
         return JSONResponse({"detail": TROUBLE.get(error.stage, TROUBLE["think"]), "stage": error.stage}, 502)
+
+    @app.exception_handler(SpentError)
+    async def spent(_: Request, error: SpentError):
+        return JSONResponse({"detail": str(error)}, 429)
 
     @app.exception_handler(ClubError)
     async def club_trouble(_: Request, error: ClubError):
@@ -171,7 +177,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
             return " ".join(text.split())
         audio = await clip.read(MAX_WAV_BYTES + 1)
         check_wav(audio)
-        limit.take()
+        budget.check()
         return await brain.hear(audio, what, turn)
 
     @app.get("/api/hello")
@@ -196,7 +202,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
                 data = await file.read(passage.MAX_FILE_BYTES + 1)
                 if len(data) > passage.MAX_FILE_BYTES:
                     raise HTTPException(413, "That file is too big. One page is plenty.")
-                kind = kind_of(data)
+                kind, pages = kind_of(data), 1
                 if kind:
                     if kind[1] == "application/pdf":
                         pages = await asyncio.to_thread(passage.pdf_pages, data)
@@ -204,8 +210,8 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
                             raise HTTPException(415, "I can't open that PDF")
                         if pages > passage.MAX_PDF_PAGES:
                             raise HTTPException(413, "Passages only, up to two pages. Pick the part you just read.")
-                    limit.take()
-                    page = await brain.read_page(kind[0], data, kind[1])
+                    budget.check()
+                    page = await brain.read_page(kind[0], data, kind[1], pages)
                     title, text = passage.heading(page), passage.tidy(page)
                 else:
                     try:
@@ -222,7 +228,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
             lines, trimmed = passage.trim(passage.sentences(text))
             if sum(len(line.split()) for line in lines) < 25:
                 raise HTTPException(422, "There isn't enough to read there. Try a longer passage.")
-        limit.take()
+        budget.check()
         named, parts = await brain.parts(lines, why)
         game = games.add(Game(title or named, lines, parts, trimmed, why))
         return {"id": game.id, "title": game.title, "lines": lines, "trimmed": trimmed, "count": len(parts)}
@@ -232,12 +238,12 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         key = (line, how, language)
         if key not in game.explained:
             if language == ENGLISH:
-                limit.take()
+                budget.check()
                 ask = brain.reason if how == "why" else brain.explain
                 game.explained[key] = await ask(said, " ".join(game.lines), game.why)
             else:
                 plain = await explained(game, line, how, ENGLISH)
-                limit.take()
+                budget.check()
                 text = await brain.translate(plain["text"], language)
                 game.explained[key] = {"text": text, "word": "", "means": ""}
         return game.explained[key]
@@ -261,7 +267,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
             text, language = line_of(game, ask.line), ENGLISH
         else:
             text = (await explained(game, ask.line, ask.how, language))["text"]
-        limit.take()
+        budget.check()
         return Response(await brain.speak(text, language, friend), media_type="audio/mpeg")
 
     @app.post("/api/passages/{game_id}/tell")
@@ -272,7 +278,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         if said:
             game.heard.append(said)
             if game.missing:
-                limit.take()
+                budget.check()
                 new = game.tell(await brain.judge(game.telling, game.missing, said))
         return {"said": said, "panels": [{"part": i, "scene": game.parts[i].scene} for i in new]}
 
@@ -285,7 +291,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         gaps = list(game.missing)[:MOST_GAPS]
         fresh = [i for i in gaps if game.parts[i].wrong is None]
         if fresh:
-            limit.take()
+            budget.check()
             await brain.make_up(game, fresh)
         return {"gaps": [{"part": i, "ask": game.parts[i].ask, **game.parts[i].wrong} for i in gaps]}
 
@@ -297,7 +303,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         said = await heard(clip, text, "fix")
         right = False
         if said:
-            limit.take()
+            budget.check()
             right = (await brain.judge(said, {0: game.parts[part]})).get(0, 0) >= SURE
         if right:
             game.parts[part].fixed = True
@@ -325,7 +331,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         said = await heard(clip, text, "fix")
         if not said:
             return {"said": "", "right": False}
-        limit.take()
+        budget.check()
         return {"said": said, "right": (await brain.judge(said, {0: Part(part, {}, "")})).get(0, 0) >= SURE}
 
     @app.post("/api/today")
@@ -337,7 +343,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, daily: in
         said = " ".join([*await asyncio.gather(*(heard(clip, "", "today", i) for i, clip in enumerate(clips))), text]).strip()
         if len(said.split()) < 4:
             raise HTTPException(422, "Tell me a little more about what you learnt.")
-        limit.take()
+        budget.check()
         recap = recaps.add(Recap(said, await brain.strip(said)))
         return {"id": recap.id, "said": said, "strip": recap.strip}
 

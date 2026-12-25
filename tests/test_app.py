@@ -7,6 +7,7 @@ from pypdf import PdfWriter
 
 from app import links
 from app.brain import SAMPLE, Brain, DemoBrain, sample_parts
+from app.budget import Budget, SpentError, visitor_from
 from app.clubs import Clubs
 from app.game import Part
 from app.main import create_app
@@ -49,7 +50,7 @@ class LiveBrain(DemoBrain):
             return await super().parts(lines)
         return "Salt", sample_parts()[:3]
 
-    async def read_page(self, name, data, mime):
+    async def read_page(self, name, data, mime, pages=1):
         self.read.append((name, mime))
         return "# Page\n\n" + STORY
 
@@ -60,14 +61,14 @@ class LiveBrain(DemoBrain):
 @pytest.fixture
 def live():
     brain = LiveBrain()
-    with TestClient(create_app(brain, Clubs(), daily=500)) as client:
+    with TestClient(create_app(brain, Clubs(), Budget())) as client:
         client.brain = brain
         yield client
 
 
 @pytest.fixture
 def demo():
-    with TestClient(create_app(DemoBrain(delay=0), Clubs(), daily=500)) as client:
+    with TestClient(create_app(DemoBrain(delay=0), Clubs(), Budget())) as client:
         yield client
 
 
@@ -181,12 +182,60 @@ def test_recall_tomorrow(demo):
     assert ask("a cat")["right"] is False
 
 
-def test_the_daily_limit():
-    with TestClient(create_app(DemoBrain(delay=0), Clubs(), daily=2)) as client:
+def test_the_day_stops_when_its_credits_are_spent(tmp_path):
+    budget = Budget(tmp_path / "budget.db", daily=1, each=5)
+    with TestClient(create_app(DemoBrain(delay=0), Clubs(), budget)) as client:
         game = start(client)
-        assert client.post(f"/api/passages/{game['id']}/explain", json={"line": 0}).status_code == 200
-        assert client.post(f"/api/passages/{game['id']}/explain", json={"line": 0}).status_code == 200  # Remembered.
-        assert client.post(f"/api/passages/{game['id']}/explain", json={"line": 1}).status_code == 429
+        explain = lambda line: client.post(f"/api/passages/{game['id']}/explain", json={"line": line})
+        assert explain(0).status_code == 200
+        budget.spend(1)
+        assert explain(0).status_code == 200  # Remembered, so it costs nothing.
+        assert explain(1).status_code == 429
+        assert "tomorrow" in explain(1).json()["detail"]
+        assert client.get("/").status_code == 200
+    assert Budget(tmp_path / "budget.db", daily=1).used == 1  # A restart doesn't hand out a fresh day.
+
+
+def test_one_visitor_cannot_spend_everyone_elses_credits(monkeypatch):
+    monkeypatch.setenv("VISITOR_HEADER", "X-Real-IP")
+    budget = Budget(daily=100, each=1)
+
+    class Pricey(DemoBrain):
+        async def explain(self, line, context, why="self"):
+            budget.spend(1)
+            return await super().explain(line, context, why)
+
+    with TestClient(create_app(Pricey(delay=0), Clubs(), budget)) as client:
+        game = start(client)
+
+        def explain(line, address):
+            ask, headers = {"line": line}, {"X-Real-IP": address}
+            return client.post(f"/api/passages/{game['id']}/explain", json=ask, headers=headers).status_code
+
+        assert explain(0, "203.0.113.7") == 200
+        assert explain(1, "203.0.113.7") == 429
+        assert explain(1, "203.0.113.8") == 200
+        assert budget.used == 2
+
+
+def test_a_new_day_starts_at_midnight_in_india(monkeypatch):
+    budget = Budget(daily=1)
+    monkeypatch.setattr("app.budget.time.time", lambda: 1798223340)  # 23:59 in India on 25 December.
+    budget.spend(1)
+    with pytest.raises(SpentError):
+        budget.check()
+    monkeypatch.setattr("app.budget.time.time", lambda: 1798223460)
+    budget.check()
+
+
+def test_visitors_are_told_apart_by_their_connection():
+    assert visitor_from("2401:4900:1:2:aaaa::1") == visitor_from("2401:4900:1:2:bbbb::9") != visitor_from("2401:4900:1:3::1")
+    assert visitor_from("::ffff:203.0.113.7") == visitor_from("203.0.113.7") == "203.0.113.7"
+    assert visitor_from("nonsense") == "unknown"
+
+
+def test_a_huge_upload_is_refused_before_it_is_read(demo):
+    assert demo.post("/api/today", content=b"x", headers={"Content-Length": "90000000"}).status_code == 413
 
 
 def test_a_club_makes_an_issue(demo):
