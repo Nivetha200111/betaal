@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+# Never commit a reader's scanned pages or voice
+scans/
+recordings/
