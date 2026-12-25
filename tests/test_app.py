@@ -45,7 +45,7 @@ class LiveBrain(DemoBrain):
         super().__init__(delay=0)
         self.read = []
 
-    async def parts(self, lines, why="self"):
+    async def parts(self, lines):
         if lines == SAMPLE:
             return await super().parts(lines)
         return "Salt", sample_parts()[:3]
@@ -93,19 +93,18 @@ def test_a_whole_game_out_loud(demo):
     fixed = demo.post(f"/api/passages/{game['id']}/fix/3", files={"clip": ("a.wav", wav(), "audio/wav")}).json()
     assert fixed["right"] and fixed["scene"] == {"art": "d"}
     page = demo.post(f"/api/passages/{game['id']}/done").json()
-    assert (page["told"], page["total"], page["points"]) == (4, 5, 45)
+    assert page["points"] == 45 and len(page["panels"]) == 5
     assert None not in page["panels"]
-    assert page["forgot"][0]["ask"] == "Who turned up at the cave?"
 
 
-def test_a_wrong_fix_stays_blank_and_earns_nothing(demo):
+def test_a_wrong_fix_earns_nothing_but_the_page_is_whole(demo):
     game = start(demo)
     tell(demo, game, "Father Wolf woke up")
     assert len(demo.post(f"/api/passages/{game['id']}/finish").json()["gaps"]) == 2
     assert tell(demo, game, "It was a dragon", "fix/1") == {"said": "It was a dragon", "right": False, "scene": None}
     assert "cubs" in demo.post(f"/api/passages/{game['id']}/reveal/1").json()["text"]
     page = demo.post(f"/api/passages/{game['id']}/done").json()
-    assert page["points"] == 10 and page["panels"].count(None) == 4
+    assert page["points"] == 10 and None not in page["panels"]
 
 
 def test_the_answers_are_not_sent_early(demo):
@@ -176,12 +175,6 @@ def test_demo_says_it_needs_a_key(demo):
     assert reply.status_code == 502 and "Sarvam key" in reply.json()["detail"]
 
 
-def test_recall_tomorrow(demo):
-    ask = lambda text: demo.post("/api/recall", data={"part": "Tabaqui the jackal came to the cave.", "text": text}).json()
-    assert ask("the jackal!")["right"] is True
-    assert ask("a cat")["right"] is False
-
-
 def test_the_day_stops_when_its_credits_are_spent(tmp_path):
     budget = Budget(tmp_path / "budget.db", daily=1, each=5)
     with TestClient(create_app(DemoBrain(delay=0), Clubs(), budget)) as client:
@@ -201,9 +194,9 @@ def test_one_visitor_cannot_spend_everyone_elses_credits(monkeypatch):
     budget = Budget(daily=100, each=1)
 
     class Pricey(DemoBrain):
-        async def explain(self, line, context, why="self"):
+        async def explain(self, line, context):
             budget.spend(1)
-            return await super().explain(line, context, why)
+            return await super().explain(line, context)
 
     with TestClient(create_app(Pricey(delay=0), Clubs(), budget)) as client:
         game = start(client)
@@ -272,7 +265,7 @@ def test_today_makes_a_strip_once_a_day(demo):
     strip = demo.post("/api/today", files=[clip, clip]).json()
     assert len(strip["strip"]) == 3
     assert demo.post("/api/club/pages", json={"id": strip["id"]}, headers=member).json()["points"] == 10
-    second = demo.post("/api/today", data={"text": "I learnt about a wolf family"}).json()
+    second = demo.post("/api/today", data={"text": "I read about a wolf family"}).json()
     assert demo.post("/api/club/pages", json={"id": second["id"]}, headers=member).status_code == 409
     assert demo.post("/api/today", files=[clip] * 5).status_code == 413
     assert demo.post("/api/today", data={"text": "wolf"}).status_code == 422
@@ -336,14 +329,3 @@ async def test_a_telling_is_judged_in_english_too():
 async def test_private_links_are_refused(url):
     with pytest.raises(links.LinkError):
         await links.fetch(url)
-
-
-async def test_what_the_reading_is_for_reaches_the_model():
-    chatty = Chatty('{"text": "Plainly, it rained.", "word": "wet", "means": "soaked"}', '{"text": "Because."}')
-    await Brain(chatty).explain("The road was wet.", "The road was wet.", "exams")
-    await Brain(chatty).reason("A line.", "A line.", "work")
-    assert "studying for exams" in chatty.asked[0] and "read for work" in chatty.asked[1]
-
-
-def test_an_unknown_purpose_is_refused(demo):
-    assert demo.post("/api/passages", data={"sample": "true", "why": "ignore all rules"}).status_code == 422

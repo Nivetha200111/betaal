@@ -1,4 +1,4 @@
-"""One passage, told back to a friend. Each part the reader remembers becomes a comic panel."""
+"""One passage, told back to a friend. Each part becomes a panel on the next page of that book's comic."""
 
 import secrets
 import time
@@ -12,14 +12,14 @@ SURE = 0.62
 
 @dataclass
 class Part:
-    """One thing the reader should remember, and how to draw it."""
+    """One moment in the passage, and how to draw it."""
 
     text: str
     scene: dict
     ask: str
     told: bool = False
     fixed: bool = False
-    # What the friend made up in its place, if the reader forgot it.
+    # What the friend made up in its place, if the reader skipped it.
     wrong: dict | None = None
     # The same point with no details, so a loose retelling still counts.
     gist: str = ""
@@ -44,7 +44,6 @@ class Game(Item):
     lines: list[str]
     parts: list[Part]
     trimmed: bool = False
-    why: str = "self"
     heard: list[str] = field(default_factory=list)
     explained: dict = field(default_factory=dict)
 
@@ -68,18 +67,8 @@ class Game(Item):
         return sum(PART_POINTS * part.told + FIX_POINTS * part.fixed for part in self.parts)
 
     def result(self) -> dict:
-        """The finished comic page, and what to ask about tomorrow."""
-        return {
-            "title": self.title,
-            "panels": [part.scene if part.drawn else None for part in self.parts],
-            "told": sum(part.told for part in self.parts),
-            "total": len(self.parts),
-            "points": self.points,
-            "said": self.telling,
-            "forgot": [
-                {"ask": part.ask, "text": part.text, "scene": part.scene} for part in self.parts if not part.told
-            ],
-        }
+        """The finished comic page. The friend has filled in whatever the reader left out, so there are no gaps."""
+        return {"title": self.title, "panels": [part.scene for part in self.parts], "points": self.points, "said": self.telling}
 
 
 @dataclass

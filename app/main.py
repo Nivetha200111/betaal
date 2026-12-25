@@ -1,4 +1,4 @@
-"""Retold: read something, tell it back out loud, and it becomes your own comic."""
+"""Retold: tell a friend about your book as you read it, and it becomes that book's comic."""
 
 import asyncio
 import io
@@ -18,7 +18,7 @@ from . import links, passage
 from .brain import SAMPLE, Brain, DemoBrain
 from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
-from .game import RECAP_POINTS, SURE, Game, Part, Recap, Shelf
+from .game import RECAP_POINTS, SURE, Game, Recap, Shelf
 from .sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
 
 STATIC = Path(__file__).parent / "static"
@@ -190,7 +190,6 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         url: Annotated[str, Form(max_length=2000)] = "",
         text: Annotated[str, Form(max_length=200_000)] = "",
         sample: Annotated[bool, Form()] = False,
-        why: Annotated[Literal["exams", "work", "language", "self"], Form()] = "self",
     ):
         title = ""
         if sample:
@@ -229,8 +228,8 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             if sum(len(line.split()) for line in lines) < 25:
                 raise HTTPException(422, "There isn't enough to read there. Try a longer passage.")
         budget.check()
-        named, parts = await brain.parts(lines, why)
-        game = games.add(Game(title or named, lines, parts, trimmed, why))
+        named, parts = await brain.parts(lines)
+        game = games.add(Game(title or named, lines, parts, trimmed))
         return {"id": game.id, "title": game.title, "lines": lines, "trimmed": trimmed, "count": len(parts)}
 
     async def explained(game: Game, line: int, how: str, language: str) -> dict:
@@ -240,7 +239,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             if language == ENGLISH:
                 budget.check()
                 ask = brain.reason if how == "why" else brain.explain
-                game.explained[key] = await ask(said, " ".join(game.lines), game.why)
+                game.explained[key] = await ask(said, " ".join(game.lines))
             else:
                 plain = await explained(game, line, how, ENGLISH)
                 budget.check()
@@ -325,24 +324,15 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         game.lines, game.explained = [], {}
         return game.result()
 
-    @app.post("/api/recall")
-    async def recall(part: Annotated[str, Form(max_length=200)], clip: Clip = None, text: Typed = ""):
-        """Tomorrow's question about something the reader forgot."""
-        said = await heard(clip, text, "fix")
-        if not said:
-            return {"said": "", "right": False}
-        budget.check()
-        return {"said": said, "right": (await brain.judge(said, {0: Part(part, {}, "")})).get(0, 0) >= SURE}
-
     @app.post("/api/today")
     async def today(clips: Annotated[list[UploadFile] | None, File()] = None, text: Typed = ""):
-        """One minute about the day, turned into a strip."""
+        """One minute about the day's reading, turned into a strip."""
         clips = clips or []
         if len(clips) > MOST_CLIPS:
             raise HTTPException(413, "One minute is enough")
         said = " ".join([*await asyncio.gather(*(heard(clip, "", "today", i) for i, clip in enumerate(clips))), text]).strip()
         if len(said.split()) < 4:
-            raise HTTPException(422, "Tell me a little more about what you learnt.")
+            raise HTTPException(422, "Tell me a little more about what you read.")
         budget.check()
         recap = recaps.add(Recap(said, await brain.strip(said)))
         return {"id": recap.id, "said": said, "strip": recap.strip}

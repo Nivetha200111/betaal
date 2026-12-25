@@ -1,31 +1,32 @@
 # Retold
 
-**You forget most of what you read. Tell it to a friend and it sticks.**
+**Read a bit. Tell a friend. Your book turns into a comic.**
 
-Read a passage, then tell it back out loud. Every part you remember is drawn as a panel in your own comic. Every part you forget stays blank, so your friend fills it with nonsense until you put them right.
+You put a book down for two weeks, and when you pick it up again you can't remember who anyone is. Retold keeps your place. After you read a few pages, you tell a friend what happened, out loud, and your voice draws the next page of that book's comic. Next time you open the book, the story so far is waiting: "Previously, in *The Jungle Book*..."
 
-![Four screens: a friend whose head is an empty speech balloon, a comic drawing itself as you talk, a made-up ghost panel, and the finished comic](docs/screens.png)
+![Four screens: a friend whose head is an empty speech balloon, a comic drawing itself as you talk, a made-up ghost panel, and the story so far](docs/screens.png)
 
 Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 
 ## How it works
 
-1. **Read.** Scan a page, paste a link, or drop in a PDF or text file. Tap any line to hear it, get it in plain words, ask "But why?", or get it in one of ten Indian languages.
-2. **Tell.** Talk in your own words, in any mix of languages. Your voice scribbles in the blank panel, and each part you remember gets drawn when you pause.
-3. **Fix.** Skipped something? Your friend makes it up. Say what really happened to redraw the panel.
-4. **Remember.** What you forgot comes back as a question the next day. You can also take one minute to say what you learnt today and get a comic strip.
-5. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. A friend's page stays locked until you've told that passage too.
+1. **Read.** Scan a page of your book, paste a link to a blog or article, or drop in a PDF or text file. Lost? Tap any line to hear it, get it in plain words, ask "But why?", or get it in one of ten Indian languages.
+2. **Tell.** Say what happened in your own words, in any mix of languages. Your voice scribbles in the blank panel, and each moment gets drawn when you pause.
+3. **Argue.** Skipped a bit? Your friend draws their own ridiculous version. Tell them what really happened, or just ask.
+4. **Pick it back up.** Every book on your shelf has its own comic, with the story so far in your own words.
+5. **One minute a day.** Say what you read today and get a three-panel strip.
+6. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
 
-At the start it asks what you're reading for: exams, work, a new language or yourself. That changes what it asks you to remember and how it explains things.
+There are no tests, scores to beat or streaks to lose.
 
 ## Where Sarvam does the work
 
 | Product | What it does here |
 |---|---|
 | **Document AI** | Reads the scanned page |
-| **Sarvam 105B** | Picks what's worth remembering, explains lines, invents the friend's nonsense, and describes each panel |
+| **Sarvam 105B** | Picks the moments worth drawing, explains lines, invents the friend's nonsense, and describes each panel |
 | **Saaras v4** | Hears the telling, in mixed languages |
-| **Sarvam Prism** | Decides which parts you really told |
+| **Sarvam Prism** | Works out which moments you told |
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices the friend |
 
@@ -72,6 +73,6 @@ Run one copy only, because the page someone is on lives in that server's memory.
 - **Passages only.** Two pages of a PDF, or about 700 words, is the most it takes.
 - **Passages aren't saved.** They stay in memory and are dropped when you finish the page, or after an hour. Recordings aren't saved either, and nor are visitors' addresses. Both are sent to Sarvam to be processed.
 - **Clubs never see the book's text.** They see your telling, your points and a panel.
-- **Your progress stays in your browser,** including tomorrow's questions.
+- **Your books and their comics stay in your browser.**
 
 The sample is from *The Jungle Book* by Rudyard Kipling (1894), which is in the public domain.
