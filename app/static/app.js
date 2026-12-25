@@ -623,7 +623,7 @@ function finished() {
     `<div class="pal">${betaal("glee")}</div>${bar("You made this!")}
     <div class="sheet-wrap"><div class="comic slam">${page(result.panels)}</div></div>
     <p class="note"><b>${esc(result.book)}, page ${result.page}</b>Stop any time. I'll keep your place.</p>
-    <div class="row"><button class="ghost" id="share">Share</button><button class="ghost" id="send">Send to my club</button></div>
+    <div class="row"><button class="ghost" id="share">Share a panel</button><button class="ghost" id="send">Send to my club</button></div>
     <button class="go">Keep reading</button>`,
   );
   // Drawn ahead of time, because phones only allow sharing right after a tap.
@@ -634,7 +634,7 @@ function finished() {
   $(".go", s).onclick = cover;
 }
 
-/** The comic as a picture, with its lettering built in. */
+/** One panel to share, with its lettering built in. */
 async function poster() {
   const css = await (await fetch("https://fonts.googleapis.com/css2?family=Bangers")).text();
   const link = css.match(/url\((https:[^)]+)\)(?![\s\S]*url\()/)?.[1];
@@ -647,18 +647,21 @@ async function poster() {
       reader.readAsDataURL(blob);
     });
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 690" width="1170" height="2070"><style>@font-face{font-family:Bangers;src:url(${font})}</style><defs>${DEFS}</defs><rect width="390" height="690" fill="#f6ead0"/><svg y="6" width="390" height="602" viewBox="0 0 390 602">${page(result.panels).replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg><g font-family="Bangers" fill="#231a1c"><text x="14" y="642" font-size="26" letter-spacing=".5">${esc(result.book.slice(0, 26))}</text><text x="14" y="670" font-size="17">Page ${result.page} of my comic</text></g>${sfx("BETAAL", 318, 666, 40, "#d95433", -3)}</svg>`;
+  // Only the opening panel goes out. The full page stays with the reader, so nobody's book gets republished as a comic.
+  const panel = single(result.panels[0]).replace(/^<svg[^>]*>|<\/svg>$/g, "");
+  const title = result.book.length > 30 ? `${result.book.slice(0, 29).trim()}...` : result.book;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 470" width="1170" height="1410"><style>@font-face{font-family:Bangers;src:url(${font})}</style><defs>${DEFS}</defs><rect width="390" height="470" fill="#f1e2bb"/><rect x="12" y="12" width="366" height="54" fill="#eab13a" stroke="#231a1c" stroke-width="4"/><text x="195" y="48" font-family="Bangers" font-size="${Math.min(29, 640 / title.length)}" text-anchor="middle" letter-spacing=".5" fill="#231a1c">${esc(title)}</text><svg x="12" y="76" width="366" height="305" viewBox="0 0 240 200">${panel}</svg><g font-family="Bangers" fill="#231a1c" letter-spacing=".5"><text x="18" y="418" font-size="21">I'm reading this.</text><text x="18" y="444" font-size="21" fill="#a5301a">You should too!</text></g>${sfx("BETAAL", 306, 440, 42, "#cf4527", -3)}</svg>`;
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await image.decode();
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [1170, 2070];
+  [canvas.width, canvas.height] = [1170, 1410];
   canvas.getContext("2d").drawImage(image, 0, 0);
   return new Promise((ok) => canvas.toBlob(ok, "image/png"));
 }
 
 async function share(blob) {
-  const file = new File([blob], "my-betaal-comic.png", { type: "image/png" });
+  const file = new File([blob], "my-betaal-panel.png", { type: "image/png" });
   if (navigator.canShare?.({ files: [file] })) {
     await navigator.share({ files: [file] }).catch((error) => {
       if (error.name !== "AbortError") throw new Error("Sharing didn't work. Try again.");

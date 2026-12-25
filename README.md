@@ -74,6 +74,7 @@ Run one copy only, because the page someone is on lives in that server's memory.
 
 - **Passages only.** Two pages of a PDF, or about 700 words, is the most it takes.
 - **Passages aren't saved.** They stay in memory and are dropped when you finish the page, or after an hour. Recordings aren't saved either, and nor are visitors' addresses. Both are sent to Sarvam to be processed.
+- **Full comic pages stay with you.** Sharing sends one panel with the book's name on it. It points people to the book and doesn't replace it.
 - **Clubs never see the book's text.** They see your telling, your points and a panel.
 - **Your books and their comics stay in your browser.**
 
