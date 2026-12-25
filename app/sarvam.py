@@ -12,25 +12,25 @@ BASE_URL = "https://api.sarvam.ai"
 
 ENGLISH = "en-IN"
 
-# The languages a line can be explained in, each with a Bulbul v4 Flash voice.
+# The languages a line can be explained in, each with a deep Bulbul v4 Flash voice for Betaal.
 LANGUAGES = {
-    "ta-IN": ("Tamil", "meenakshi_ta_narration"),
-    "hi-IN": ("Hindi", "chhavi_hi_kids"),
-    "te-IN": ("Telugu", "sravani_te_companion"),
-    "kn-IN": ("Kannada", "chaitra_kn_conversation"),
-    "ml-IN": ("Malayalam", "anagha_ml_companion"),
-    "bn-IN": ("Bengali", "roopa_bn_conversational"),
-    "mr-IN": ("Marathi", "ishita_mr_conversational"),
-    "gu-IN": ("Gujarati", "pooja_gu_conversational"),
+    "ta-IN": ("Tamil", "senthil_ta_documentary"),
+    "hi-IN": ("Hindi", "anand_hi_documentary"),
+    "te-IN": ("Telugu", "venkat_te_narration"),
+    "kn-IN": ("Kannada", "chetan_kn_conversation"),
+    "ml-IN": ("Malayalam", "midhun_ml_companion"),
+    "bn-IN": ("Bengali", "bimal_bn_suspense"),
+    "mr-IN": ("Marathi", "soham_mr_narration"),
+    "gu-IN": ("Gujarati", "bhavik_gu_conversation"),
     "pa-IN": ("Punjabi", "anand_pa_conversation"),
-    "od-IN": ("Odia", "rashmita_or_companion"),
+    "od-IN": ("Odia", "soumya_or_stories"),
 }
 READER_VOICE = "shalini_en_companion"
-# Betaal is a cheeky little ghost. The app also plays him a touch higher, see BETAAL_PITCH in static/app.js.
-FRIEND_VOICE = "nupur_en_kids"
+# Betaal is an ancient ghost. The app plays him deeper still, which also slows him down, see possess() in static/audio.js.
+FRIEND_VOICE = "sarang_en_narration"
 # How fast they talk: 1 is each voice's own speed, which drags in a phone app. Sarvam allows 0.5 to 2.
 READER_PACE = 1.25
-FRIEND_PACE = 1.2
+FRIEND_PACE = 1.5
 
 RETRY_STATUSES = {429, 500, 502, 503}
 RETRY_WAITS = (0, 0.4, 1.5)

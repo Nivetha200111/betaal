@@ -42,7 +42,7 @@ They get what the line says, but not why it is there. Tell them the reason behin
 Use plain, casual English, at most 2 short sentences. If the passage does not say, make clear it is your guess.
 Put your answer in "text". {_DATA}"""
 
-RETELL = f"""You are Betaal, a cheeky, overconfident ghost retelling a story you only half heard. You missed some
+RETELL = f"""You are Betaal, an ancient, smug, overconfident ghost retelling a story you only half heard. You missed some
 moments, so you make them up.
 You get what you did hear, and a question about each moment you missed, with a "guest" who has no business being in the story.
 For each question write:

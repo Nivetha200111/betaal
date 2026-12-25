@@ -4,8 +4,7 @@ const RATE = 16000;
 const LONGEST_MS = 26000;
 const PAUSE_MS = 750;
 
-let context;
-const playing = [];
+let context, playing;
 
 /** Must run inside a tap, or phones refuse to play sound. */
 export async function unlock() {
@@ -13,62 +12,52 @@ export async function unlock() {
   await context.resume();
 }
 
-const PITCH = 1.15;
-let room;
-/** A small hollow room for Betaal to haunt. */
-function haunt() {
-  if (room) return room;
-  const length = Math.round(context.sampleRate * 1.1);
-  const echo = context.createBuffer(1, length, context.sampleRate);
-  const samples = echo.getChannelData(0);
-  for (let i = 0; i < length; i++) samples[i] = (Math.random() * 2 - 1) * Math.exp((-4.6 * i) / length);
-  room = context.createConvolver();
-  room.buffer = echo;
-  const wet = context.createGain();
-  wet.gain.value = 0.22;
-  room.connect(wet).connect(context.destination);
-  return room;
-}
+const DEEPER = 0.88;
 
-/** Plays a clip, stopping whatever was playing. Resolves when it ends.
- *  Betaal is a ghost: he's played higher, with an echo and a second, slightly flat voice just behind him. */
-export async function play(bytes, ghost = false) {
-  const buffer = await context.decodeAudioData(bytes);
-  hush();
-  const voice = (rate, loud, wait) => {
-    const source = context.createBufferSource();
-    const gain = context.createGain();
-    source.buffer = buffer;
-    source.playbackRate.value = rate;
-    gain.gain.value = loud;
-    source.connect(gain).connect(context.destination);
-    if (ghost) gain.connect(haunt());
-    source.start(context.currentTime + wait);
-    playing.push(source);
-    return source;
+/** Turns a voice into Betaal's: lower, a little rough, with an even lower one underneath. No echo, so every word is clear. */
+function possess(buffer) {
+  const { sampleRate } = buffer;
+  const said = buffer.getChannelData(0);
+  const length = Math.floor((said.length - 2) / DEEPER);
+  const at = (samples, i) => {
+    const k = Math.floor(i);
+    return (samples[k] || 0) + ((samples[k + 1] || 0) - (samples[k] || 0)) * (i - k);
   };
-  const main = voice(ghost ? PITCH : 1, 1, 0);
-  if (ghost) voice(PITCH * 0.982, 0.24, 0.026);
-  await new Promise((done) => (main.onended = done));
+  const voice = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const t = i / sampleRate;
+    const rattle = 0.5 + 0.5 * Math.sin(2 * Math.PI * (33 * t + 1.2 * Math.sin(5.3 * t) + 0.7 * Math.sin(8.9 * t)));
+    voice[i] = Math.tanh(1.5 * at(said, i * DEEPER) * (1 - 0.3 * rattle * rattle));
+  }
+  // An octave down at the same speed: half-speed slices laid over each other.
+  const slice = Math.round(0.06 * sampleRate);
+  const out = context.createBuffer(1, length + slice, sampleRate);
+  const samples = out.getChannelData(0);
+  samples.set(voice);
+  for (let from = 0; from + 2 * slice < length; from += slice) {
+    for (let i = 0; i < 2 * slice; i++) {
+      const fade = 0.5 - 0.5 * Math.cos((Math.PI * i) / slice);
+      samples[from + i] += 0.35 * fade * at(voice, from + i / 2);
+    }
+  }
+  return out;
 }
 
-let laugh;
-/** "Eeehheeehhheeee!" His giggle, made ahead of time from his own voice. */
-export async function giggle() {
-  laugh ??= fetch("/static/betaal/giggle.mp3").then((file) => file.arrayBuffer());
-  await unlock();
-  const buffer = await context.decodeAudioData((await laugh).slice(0));
+/** Plays a clip, stopping whatever was playing. Resolves when it ends. */
+export async function play(bytes, ghost = false) {
+  const decoded = await context.decodeAudioData(bytes);
   hush();
-  const source = context.createBufferSource();
-  source.buffer = buffer;
-  source.connect(context.destination);
+  playing = context.createBufferSource();
+  playing.buffer = ghost ? possess(decoded) : decoded;
+  playing.connect(context.destination);
+  const source = playing;
   source.start();
-  playing.push(source);
   await new Promise((done) => (source.onended = done));
 }
 
 export function hush() {
-  for (const source of playing.splice(0)) source.stop();
+  playing?.stop();
+  playing = null;
 }
 
 async function toWav(blob) {
