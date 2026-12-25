@@ -43,6 +43,8 @@ textarea { resize: none; }
 /* Betaal in his tree, and what he's saying */
 .betaal img { width: 100%; height: auto; pointer-events: none; user-select: none; }
 .pal { filter: sepia(0.22) saturate(1.25) contrast(1.08); }
+/* Where his smoke isn't tucked behind a panel's edge, it thins out instead of stopping dead. */
+#cover .pal img, #page > .pal img, .minute .pal img { --thin: #0000 8%, #0003 12%, #0009 18%, #000 27%; -webkit-mask-image: linear-gradient(var(--thin)); mask-image: linear-gradient(var(--thin)); }
 .say { position: relative; z-index: 2; }
 .bubble { background: var(--cream); border: 3px solid var(--ink); border-radius: 18px; padding: 13px 16px 10px; font-size: 17px; line-height: 1.36; max-height: 100%; overflow-y: auto; scrollbar-width: none; }
 /* The pointer is a straight, even triangle. Its open side covers the box's border, so the two read as one shape. */
