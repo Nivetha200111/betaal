@@ -1,11 +1,14 @@
 import asyncio
 import base64
+import io
+import json
+import zipfile
 
 import httpx
 import pytest
 
 from app import sarvam
-from app.sarvam import ENGLISH, TAMIL, Sarvam, SarvamError
+from app.sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
 
 
 def call(handler, use):
@@ -36,10 +39,10 @@ def test_hear_asks_saaras_for_the_mix_as_spoken():
         seen["body"] = request.content
         return httpx.Response(200, json={"transcript": " Father Wolf சொன்னாரு "})
 
-    assert call(handler, lambda c: c.hear(b"RIFF", TAMIL)) == "Father Wolf சொன்னாரு"
+    assert call(handler, lambda c: c.hear(b"RIFF")) == "Father Wolf சொன்னாரு"
     assert seen["path"] == "/speech-to-text"
     assert seen["key"] == "test-key"
-    assert b"codemix" in seen["body"] and b"saaras:v4" in seen["body"] and b"ta-IN" in seen["body"]
+    assert b"codemix" in seen["body"] and b"saaras:v4" in seen["body"] and b"unknown" in seen["body"]
 
 
 def test_a_busy_server_gets_one_more_try():
@@ -69,10 +72,55 @@ def test_speak_returns_the_audio_bytes():
         seen["body"] = request.content
         return httpx.Response(200, json={"audios": [audio]})
 
-    assert call(handler, lambda c: c.speak("It is time to hunt again.", ENGLISH, pace=0.8)) == b"mp3-bytes"
-    assert b"bulbul:v4-flash" in seen["body"] and b"0.8" in seen["body"]
+    assert call(handler, lambda c: c.speak("வேட்டை", "ta-IN")) == b"mp3-bytes"
+    assert b"bulbul:v4-flash" in seen["body"] and LANGUAGES["ta-IN"][1].encode() in seen["body"]
 
 
 def test_speak_without_audio_is_an_error():
     with pytest.raises(SarvamError):
         call(lambda request: httpx.Response(200, json={"audios": []}), lambda c: c.speak("hi", ENGLISH))
+
+
+def zipped(name: str, text: str) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr(name, text)
+    return out.getvalue()
+
+
+def test_a_scan_waits_for_the_page_and_keeps_the_key_to_itself():
+    states = ["pending", "running", "completed"]
+
+    def handler(request):
+        path = request.url.path
+        if request.url.host == "storage.example":
+            assert "api-subscription-key" not in request.headers
+            return httpx.Response(200, content=zipped("page.md", "# Hello"))
+        if path.endswith("/parse"):
+            return httpx.Response(200, json={"job_id": "j1"})
+        if path.endswith("/status"):
+            return httpx.Response(200, json={"status": states.pop(0)})
+        return httpx.Response(200, json={"url": "https://storage.example/out.zip"})
+
+    assert call(handler, lambda c: c.read_page("page.jpg", b"x", "image/jpeg")) == "# Hello"
+
+
+@pytest.mark.parametrize("status", ["failed", "rejected"])
+def test_a_failed_scan_says_so(status):
+    def handler(request):
+        return httpx.Response(200, json={"job_id": "j1", "status": status})
+
+    with pytest.raises(SarvamError) as failure:
+        call(handler, lambda c: c.read_page("page.jpg", b"x", "image/jpeg"))
+    assert failure.value.stage == "scan"
+
+
+def test_decide_asks_prism_and_reads_every_answer():
+    def handler(request):
+        body = json.loads(request.content)
+        assert body["model"] == "sarvam-prism" and body["questions"]["p0"]["type"] == "noul"
+        return httpx.Response(200, json={"answers": {"p0": {"noul": 0.9}}})
+
+    assert call(handler, lambda c: c.decide("said", {"p0": "Did they?"})) == {"p0": 0.9}
+    with pytest.raises(SarvamError):
+        call(handler, lambda c: c.decide("said", {"p0": "Did they?", "p1": "And?"}))

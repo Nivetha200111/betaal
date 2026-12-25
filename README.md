@@ -1,38 +1,64 @@
 # Retold
 
-Read a book in a language you're still learning. Then tell it back out loud, in the mix of languages you think in.
+**You forget most of what you read. Tell it to a friend and it sticks.**
 
-Built for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon), track **Read More Books**.
+Read a passage, then tell it back out loud. Every part you remember is drawn as a panel in your own comic. Every part you forget stays blank, so your friend fills it with nonsense until you put them right.
 
-## How it will work
+![Four screens: a friend whose head is an empty speech balloon, a comic drawing itself as you talk, a made-up ghost panel, and the finished comic](docs/screens.png)
 
-1. **Scan a page** of your book with your phone. Sarvam's Document AI reads it.
-2. **Learn the page.** Tap a line to hear it, or to get it explained in Tamil. Hard words get their meaning written above them.
-3. **Tell it back** the way you'd tell a friend, in Tanglish. Saaras hears the mix as you speak it, and your voice highlights the page: yellow for the parts you told in English, pink for the parts you told in Tamil.
-4. **See what you skipped,** which words you said in Tamil, and how much of your telling was in the book's language. That share should grow page by page.
+Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 
-The planned screens are in [`sketch/`](sketch).
+## How it works
 
-## Where it stands (day 1)
+1. **Read.** Scan a page, paste a link, or drop in a PDF or text file. Tap any line to hear it, get it in plain words, ask "But why?", or get it in one of ten Indian languages.
+2. **Tell.** Talk in your own words, in any mix of languages. Your voice scribbles in the blank panel, and each part you remember gets drawn when you pause.
+3. **Fix.** Skipped something? Your friend makes it up. Say what really happened to redraw the panel.
+4. **Remember.** What you forgot comes back as a question the next day. You can also take one minute to say what you learnt today and get a comic strip.
+5. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. A friend's page stays locked until you've told that passage too.
 
-Working and tested:
+At the start it asks what you're reading for: exams, work, a new language or yourself. That changes what it asks you to remember and how it explains things.
 
-- `app/sarvam.py`: hears a recording with Saaras v4 in code-mixed mode, and speaks a line with Bulbul v4 Flash.
-- `app/mix.py`: splits what was heard into English and Tamil words and works out the English share.
+## Where Sarvam does the work
 
-Not built yet: page scanning, the learn and tell screens, and matching a telling to the page. Nothing here has been run against the live Sarvam API yet.
+| Product | What it does here |
+|---|---|
+| **Document AI** | Reads the scanned page |
+| **Sarvam 105B** | Picks what's worth remembering, explains lines, invents the friend's nonsense, and describes each panel |
+| **Saaras v4** | Hears the telling, in mixed languages |
+| **Sarvam Prism** | Decides which parts you really told |
+| **Mayura** | Puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
+| **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices the friend |
 
-## Setup
+No image generator is involved. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks.
+
+## Run it
 
 You need [uv](https://docs.astral.sh/uv/) and Python 3.11 or newer.
 
 ```bash
-uv sync
-uv run pytest
+git clone https://github.com/Nivetha200111/retold.git
+cd retold
+cp .env.example .env
+uv run uvicorn --factory app.main:create_app --port 8000
 ```
 
-To call Sarvam, copy `.env.example` to `.env` and add a key from [Indus](https://indus.sarvam.ai/key-management). `.env` is ignored by git.
+Open http://localhost:8000. Put your key after `SARVAM_API_KEY=` in `.env` to use your own pages. Without a key it runs as a demo: only the sample passage works, and sample lines play instead of your voice. You can type to try your own words.
 
-## Sample text
+Phones only allow the microphone on `https` pages, so use a tunnel or a deployed link to try it on one.
 
-The sketches use the opening of *The Jungle Book* by Rudyard Kipling, which is in the public domain.
+| Setting | Default | |
+|---|---|---|
+| `SARVAM_API_KEY` | none | Your Sarvam key |
+| `DAILY_CALLS` | 1500 | Most Sarvam requests in a day, so a public link can't spend all your credits |
+| `DATA_DIR` | `data` | Where club pages are saved |
+
+Run the tests with `uv run pytest`.
+
+## Copyright and privacy
+
+- **Passages only.** Two pages of a PDF, or about 700 words, is the most it takes.
+- **Passages aren't saved.** They stay in memory and are dropped when you finish the page, or after an hour. Recordings aren't saved either. Both are sent to Sarvam to be processed.
+- **Clubs never see the book's text.** They see your telling, your points and a panel.
+- **Your progress stays in your browser,** including tomorrow's questions.
+
+The sample is from *The Jungle Book* by Rudyard Kipling (1894), which is in the public domain.

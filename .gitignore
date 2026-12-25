@@ -8,3 +8,8 @@ __pycache__/
 # Never commit a reader's scanned pages or voice
 scans/
 recordings/
+data/
+# Early sketches, kept on the author's machine
+sketch/
+# Video working files
+video/

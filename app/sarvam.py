@@ -2,18 +2,36 @@
 
 import asyncio
 import base64
+import io
+import zipfile
 
 import httpx
 
 BASE_URL = "https://api.sarvam.ai"
 
-TAMIL = "ta-IN"
 ENGLISH = "en-IN"
 
-# Bulbul v4 Flash voices, chosen by the language being spoken.
-VOICES = {TAMIL: "meenakshi_ta_narration", ENGLISH: "shalini_en_companion"}
+# The languages a line can be explained in, each with a Bulbul v4 Flash voice.
+LANGUAGES = {
+    "ta-IN": ("Tamil", "meenakshi_ta_narration"),
+    "hi-IN": ("Hindi", "aayan_hi_conversational"),
+    "te-IN": ("Telugu", "sravani_te_companion"),
+    "kn-IN": ("Kannada", "chaitra_kn_conversation"),
+    "ml-IN": ("Malayalam", "anagha_ml_companion"),
+    "bn-IN": ("Bengali", "roopa_bn_conversational"),
+    "mr-IN": ("Marathi", "ishita_mr_conversational"),
+    "gu-IN": ("Gujarati", "pooja_gu_conversational"),
+    "pa-IN": ("Punjabi", "anand_pa_conversation"),
+    "od-IN": ("Odia", "rashmita_or_companion"),
+}
+READER_VOICE = "shalini_en_companion"
+FRIEND_VOICE = "dev_en_conversational"
 
-RETRY_STATUSES = {429, 500, 503}
+RETRY_STATUSES = {429, 500, 502, 503}
+SCAN_WAIT_SECONDS = 75
+SCAN_DONE = {"completed", "partially_completed"}
+SCAN_FAILED = {"failed", "rejected"}
+MAX_PAGE_TEXT = 2_000_000
 
 
 class SarvamError(Exception):
@@ -24,26 +42,41 @@ class SarvamError(Exception):
         self.stage = stage
 
 
+def markdown_from_zip(data: bytes) -> str:
+    """The Markdown file inside a Document AI result."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            for info in archive.infolist():
+                if info.filename.endswith(".md") and info.file_size <= MAX_PAGE_TEXT:
+                    return archive.read(info).decode("utf-8", "replace")
+    except zipfile.BadZipFile as error:
+        raise SarvamError("scan", "result was not a ZIP") from error
+    raise SarvamError("scan", "result had no text")
+
+
 class Sarvam:
     def __init__(self, api_key: str, transport: httpx.AsyncBaseTransport | None = None):
         self._http = httpx.AsyncClient(
             base_url=BASE_URL,
             headers={"api-subscription-key": api_key},
-            timeout=httpx.Timeout(15, connect=5),
+            timeout=httpx.Timeout(20, connect=5),
             transport=transport,
         )
+        # Scan results sit on a storage link, which must never be sent the key.
+        self._plain = httpx.AsyncClient(timeout=httpx.Timeout(30, connect=5), transport=transport)
 
     async def close(self) -> None:
         await self._http.aclose()
+        await self._plain.aclose()
 
-    async def _post(self, stage: str, path: str, **kwargs) -> dict:
-        """POST with one retry on a busy or failing server."""
+    async def _send(self, stage: str, method: str, path: str, **kwargs) -> dict:
+        """One call, with one retry on a busy or failing server."""
         problem = ""
         for attempt in range(2):
             if attempt:
                 await asyncio.sleep(0.4)
             try:
-                response = await self._http.post(path, **kwargs)
+                response = await self._http.request(method, path, **kwargs)
             except httpx.HTTPError as error:
                 problem = type(error).__name__
                 continue
@@ -57,27 +90,29 @@ class Sarvam:
                 break
         raise SarvamError(stage, problem)
 
-    async def hear(self, wav: bytes, language: str = TAMIL) -> str:
-        """What the reader said, as spoken: English words in English, Tamil in Tamil script."""
-        body = await self._post(
+    async def hear(self, wav: bytes) -> str:
+        """What the reader said, in whatever mix of languages they said it."""
+        body = await self._send(
             "hear",
+            "POST",
             "/speech-to-text",
             files={"file": ("telling.wav", wav, "audio/wav")},
-            data={"model": "saaras:v4", "mode": "codemix", "language_code": language},
+            data={"model": "saaras:v4", "mode": "codemix", "language_code": "unknown"},
         )
         return (body.get("transcript") or "").strip()
 
-    async def speak(self, text: str, language: str, pace: float = 1.0) -> bytes:
-        """A line from the page, or the listener's question, as MP3."""
-        body = await self._post(
+    async def speak(self, text: str, language: str = ENGLISH, friend: bool = False) -> bytes:
+        """A line from the page, or the friend's line, as MP3."""
+        voice = LANGUAGES[language][1] if language != ENGLISH else FRIEND_VOICE if friend else READER_VOICE
+        body = await self._send(
             "speak",
+            "POST",
             "/text-to-speech",
             json={
                 "text": text[:2500],
                 "language_code": language,
                 "model": "bulbul:v4-flash",
-                "speaker": VOICES[language],
-                "pace": pace,
+                "speaker": voice,
                 "output_audio_codec": "mp3",
             },
         )
@@ -85,3 +120,88 @@ class Sarvam:
             return base64.b64decode(body["audios"][0])
         except (KeyError, IndexError, TypeError, ValueError) as error:
             raise SarvamError("speak", "reply had no audio") from error
+
+    async def translate(self, text: str, source: str, target: str) -> str:
+        body = await self._send(
+            "translate",
+            "POST",
+            "/translate",
+            json={
+                "input": text[:1000],
+                "source_language_code": source,
+                "target_language_code": target,
+                "model": "mayura:v1",
+                "mode": "classic-colloquial",
+            },
+        )
+        return (body.get("translated_text") or "").strip()
+
+    async def chat(self, system: str, user: str, *, as_json: bool = False, max_tokens: int = 4000) -> str:
+        """One answer from Sarvam 105B."""
+        payload = {
+            "model": "sarvam-105b",
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0.5,
+            "max_tokens": max_tokens,
+            "reasoning_effort": "low",
+        }
+        if as_json:
+            payload["response_format"] = {"type": "json_object"}
+        body = await self._send("think", "POST", "/v2/chat/completions", json=payload, timeout=60)
+        try:
+            return (body["choices"][0]["message"]["content"] or "").strip()
+        except (KeyError, IndexError, TypeError) as error:
+            raise SarvamError("think", "reply had no message") from error
+
+    async def decide(self, state: str, questions: dict[str, str]) -> dict[str, float]:
+        """Yes-or-no questions about one text, answered by Prism. Returns the chance of yes for each."""
+        body = await self._send(
+            "judge",
+            "POST",
+            "/v2/systemone",
+            json={
+                "model": "sarvam-prism",
+                "state": state,
+                "questions": {key: {"type": "noul", "instructions": ask} for key, ask in questions.items()},
+            },
+            timeout=60,
+        )
+        try:
+            return {key: float(body["answers"][key]["noul"]) for key in questions}
+        except (KeyError, TypeError, ValueError) as error:
+            raise SarvamError("judge", "reply missed an answer") from error
+
+    async def read_page(self, name: str, data: bytes, mime: str) -> str:
+        """The text of a scanned passage, as Markdown, from Document AI."""
+        job = await self._send(
+            "scan",
+            "POST",
+            "/doc-ai/v1/job/parse",
+            files={"file": (name, data, mime)},
+            data={"language": ENGLISH, "output_format": "md"},
+            timeout=60,
+        )
+        job_id = job.get("job_id")
+        if not isinstance(job_id, str) or not job_id:
+            raise SarvamError("scan", "no job was started")
+        waited = 0
+        while True:
+            status = (await self._send("scan", "GET", f"/doc-ai/v1/job/{job_id}/status")).get("status")
+            if status in SCAN_DONE:
+                break
+            if status in SCAN_FAILED:
+                raise SarvamError("scan", f"job {status}")
+            if waited >= SCAN_WAIT_SECONDS:
+                raise SarvamError("scan", "took too long")
+            await asyncio.sleep(2)
+            waited += 2
+        link = (await self._send("scan", "GET", f"/doc-ai/v1/job/{job_id}/download-url")).get("url")
+        if not isinstance(link, str) or not link.startswith("https://"):
+            raise SarvamError("scan", "no result link")
+        try:
+            response = await self._plain.get(link)
+        except httpx.HTTPError as error:
+            raise SarvamError("scan", type(error).__name__) from error
+        if response.status_code != 200:
+            raise SarvamError("scan", f"result HTTP {response.status_code}")
+        return markdown_from_zip(response.content)
