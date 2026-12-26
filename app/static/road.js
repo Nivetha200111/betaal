@@ -33,7 +33,15 @@ void main() {
 export async function blow(canvas, play = true) {
   const draw = await brush(canvas, FLOW, ["/static/betaal/carried.webp", "/static/betaal/loose.png"], !play);
   draw(0);
-  if (!play || calm()) return draw;
+  if (!play) return draw;
+  // If a sleeping phone took WebGL away, start again on a new canvas.
+  canvas.addEventListener("webglcontextlost", () => {
+    if (!canvas.isConnected) return;
+    const fresh = canvas.cloneNode();
+    canvas.replaceWith(fresh);
+    blow(fresh).catch(() => {});
+  });
+  if (calm()) return draw;
   const start = performance.now();
   const next = (now) => {
     if (!canvas.isConnected) return canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();

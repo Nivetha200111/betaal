@@ -57,6 +57,16 @@ class Ghost extends HTMLElement {
     if (!this.kit) {
       const canvas = Object.assign(document.createElement("canvas"), { width: 748, height: 1004 });
       this.kit = { canvas, ready: brush(canvas, GHOST, [HANG, LIDS], true) };
+      // Phones take WebGL away from a sleeping app. When that happens he starts again on a new canvas.
+      canvas.addEventListener("webglcontextlost", () => {
+        const at = spare.findIndex((kit) => kit.canvas === canvas);
+        if (at >= 0) spare.splice(at, 1);
+        const ghost = canvas.closest("betaal-ghost");
+        if (ghost?.kit?.canvas !== canvas) return;
+        cancelAnimationFrame(ghost.next);
+        ghost.kit = ghost.at = null;
+        ghost.connectedCallback();
+      });
     }
     const { canvas, ready } = this.kit;
     this.replaceChildren(canvas);
