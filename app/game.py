@@ -1,5 +1,6 @@
 """One passage, told back to Betaal. Each part becomes a panel on the next page of that book's comic."""
 
+import re
 import secrets
 import time
 from dataclasses import dataclass, field
@@ -95,6 +96,12 @@ class Game(Item):
     @property
     def argues(self) -> bool:
         return self.ideas and not self.gentle
+
+    def disputed(self) -> Part:
+        """The part Betaal is arguing about: the one that shares the most words with his point."""
+        words = lambda text: set(re.findall(r"\w{3,}", text.lower())) - {"the", "and", "that", "for", "its"}  # noqa: E731
+        point = words(self.quarrel.point)
+        return max(self.parts, key=lambda part: len(point & words(part.text)))
 
     def result(self) -> dict:
         """The finished comic page. Betaal has filled in whatever the reader left out, so there are no gaps."""

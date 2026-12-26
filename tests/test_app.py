@@ -394,6 +394,12 @@ def test_the_tech_sample_works_out_loud_with_no_key(demo):
     assert len(demo.post(f"{at}/done").json()["panels"]) == 6
 
 
+def test_the_argument_shows_what_it_is_about(demo):
+    game = demo.post("/api/passages", data={"sample": "tech"}).json()
+    scene = demo.post(f"/api/passages/{game['id']}/argue").json()["scene"]
+    assert scene["node"]["label"] == "Ask the DNS resolver"
+
+
 def test_a_diagram_falls_back_to_a_comic(live, monkeypatch):
     async def kind(lines):
         return True, False, "steps"

@@ -334,7 +334,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         """Where the argument stands. `turn` is the line Betaal said last."""
         quarrel = game.quarrel
         shown = {"line": quarrel.lines[-1], "turn": len(quarrel.lines) - 1, "ended": quarrel.ended}
-        return {**shown, "scene": quarrel.scene or game.parts[0].scene}
+        return {**shown, "scene": quarrel.scene or game.disputed().scene}
 
     def arguing(game_id: str) -> Game:
         game = game_of(game_id)
