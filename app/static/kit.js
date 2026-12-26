@@ -77,7 +77,7 @@ export function scene(s,w=240,h=200,box=[0,w,w,0]){
  const long=t=>t.replace(/&#\d+;/g,'.').length,across=f=>bl+(br-bl)*f;
  let out=(PLACE[s.place]||PLACE.burst)(w,h,TINT[s.mood]||TINT.calm);
  const spot=who.length>1?[across(.27),across(.74)]:[across(.56)];
- who.forEach((e,i)=>{out+=`<ellipse cx="${spot[i]}" cy="${ground-4}" rx="${size*.46}" ry="9" fill="${K}" opacity=".55"/><g transform="translate(${spot[i]} ${ground-size*.16}) ${i?'scale(-1 1)':''} rotate(${i?4:-4})"><text font-size="${size}" text-anchor="middle" filter="url(#${warm?'inkB':'inkR'})">${esc(e)}</text></g>`});
+ who.forEach((e,i)=>{out+=`<ellipse cx="${spot[i]}" cy="${ground-4}" rx="${size*.46}" ry="9" fill="${K}" opacity=".55"/><g transform="translate(${spot[i]} ${ground-size*.16}) ${i&&!/[🔢🔠🔡🔤💯📅📆🗓🔟⏰🕐]|\u20e3/u.test(e)?'scale(-1 1)':''} rotate(${i?4:-4})"><text font-size="${size}" text-anchor="middle" filter="url(#${warm?'inkB':'inkR'})">${esc(e)}</text></g>`});
  if(s.mood==='angry'||s.mood==='tense')out+=line(`M8 ${h-60}l22-8M6 ${h-40}l26-4M${w-8} ${h-64}l-22-8M${w-6} ${h-44}l-26-4`);
  const room=tr-tl-20,font=lines?Math.min(18,(room-30)/(Math.max(...lines.map(long))*.52)):0,width=lines?Math.min(room,Math.max(...lines.map(long))*font*.52+32):0;
  // A small panel has room for a bubble or a sound, not both on top of somebody's face.

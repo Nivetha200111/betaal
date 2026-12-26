@@ -9,6 +9,7 @@ from difflib import SequenceMatcher
 from . import charts, scenes
 from .asking import _DATA, _example, _items, _shape, _text
 from .game import SURE, Game, Part, Quarrel
+from .samples import TECH, tech_diagram
 from .sarvam import ENGLISH, Sarvam, SarvamError
 
 MOST_PARTS = 5
@@ -269,6 +270,12 @@ def _sentences(text: str) -> list[str]:
     return [one for one in re.split(r"(?<=[.!?।])\s+", text.strip()) if len(one.split()) > 2][-MOST_SENTENCES:]
 
 
+def _spoken(answer: dict, key: str = "line", most: int = 200) -> str:
+    """Something Betaal can say out loud, or nothing if the model let its own field names or brackets slip in."""
+    said = _text(answer.get(key), most)
+    return "" if re.search(r"[{}\[\]\"“”]\s*[:,{}]|[{}]|\b(line|short|who|point)\s*:", said) else said
+
+
 def _hosts(guest: str, item: dict) -> bool:
     return guest.split()[-1] in _text(item.get("line"), 90).lower()
 
@@ -327,6 +334,8 @@ class Brain:
         """Whether a passage is about ideas, whether it is too serious to joke about, and which diagram suits it, if any."""
         if lines == SAMPLE:
             return False, False, ""
+        if lines == TECH:
+            return True, False, "steps"
         try:
             sure = await self._sarvam.decide(" ".join(lines), {**KIND, **charts.KINDS})
         except SarvamError:
@@ -338,6 +347,8 @@ class Brain:
 
     async def diagram(self, lines: list[str], kind: str) -> tuple[dict, list[Part]] | None:
         """A blank diagram and what goes in each box, or nothing if the passage doesn't fill one."""
+        if lines == TECH:
+            return tech_diagram()
         passage = " ".join(lines)
         try:
             answer = await self._ask(
@@ -477,9 +488,9 @@ class Brain:
         """Betaal refuses to believe the writer."""
         asked = f"<passage>{' '.join(game.lines)[:5000]}</passage>\n<telling>{game.telling[:2000]}</telling>"
         answer = await self._ask(
-            ARGUE, asked, ARGUE_SHAPE, ARGUE_EXAMPLE, lambda found: len(_text(found.get("line"), 200)) > 15
+            ARGUE, asked, ARGUE_SHAPE, ARGUE_EXAMPLE, lambda found: len(_spoken(found)) > 15
         )
-        line = _text(answer.get("line"), 200)
+        line = _spoken(answer)
         if not line or _parrots(ARGUE, answer):
             raise SarvamError("think", "nothing to argue about")
         return Quarrel(_text(answer.get("point"), 160) or game.parts[0].text, [line])
@@ -496,18 +507,25 @@ class Brain:
         found = await asyncio.gather(*(self._sarvam.decide(one, REASON) for one in talk))
         sure = max(one["reason"] for one in found)
         told = json.dumps(_talk(quarrel.point, quarrel.lines[-1], said, english), ensure_ascii=False)
-        if sure >= SURE:
+        won = sure >= SURE
+        if not won and quarrel.tries > 1:
+            return quarrel.end("draw", DRAW, ended("Nobody won. Yet.", "tense"))
+        try:
             answer = await self._ask(
-                YIELD, told, YIELD_SHAPE, YIELD_EXAMPLE, lambda found: 0 < len(_text(found.get("short"), 60)) < 46
+                YIELD if won else PRESS,
+                told,
+                YIELD_SHAPE if won else PRESS_SHAPE,
+                YIELD_EXAMPLE if won else PRESS_EXAMPLE,
+                lambda found: bool(_spoken(found)) and (not won or 0 < len(_spoken(found, "short", 60)) < 46),
             )
-            drawn = scenes.clean({"place": "burst", "who": ["👻", answer.get("who")], "mood": "happy"})
-            quarrel.end("won", _text(answer.get("line"), 200) or "Fine. You win. This once.",
-                        {**drawn, "cap": _text(answer.get("short"), 60) or "The reader wins!"})  # fmt: skip
-        elif quarrel.tries > 1:
-            quarrel.end("draw", DRAW, ended("Nobody won. Yet.", "tense"))
-        else:
-            answer = await self._ask(PRESS, told, PRESS_SHAPE, PRESS_EXAMPLE)
-            quarrel.lines.append(_text(answer.get("line"), 200) or "Because why? Give me one good reason.")
+        except SarvamError:
+            answer = {}  # The reader has made their point, so he falls back on a stock reply instead of an error.
+        if not won:
+            quarrel.lines.append(_spoken(answer) or "Because why? Give me one good reason.")
+            return
+        drawn = scenes.clean({"place": "burst", "who": ["👻", answer.get("who")], "mood": "happy"})
+        caption = _spoken(answer, "short", 60) or "The reader wins!"
+        quarrel.end("won", _spoken(answer) or "Fine. You win. This once.", {**drawn, "cap": caption})
 
     async def strip(self, said: str) -> list[dict]:
         answer = await self._ask(
@@ -565,7 +583,7 @@ def sample_parts() -> list[Part]:
 
 
 class DemoBrain(Brain):
-    """Canned lines for the sample passage, so the app can be tried with no key. It can't hear, only read typed text."""
+    """Canned lines for the two sample passages, so the app can be tried with no key. It can't hear, only read typed text."""
 
     demo = True
 
@@ -593,6 +611,33 @@ class DemoBrain(Brain):
         ("It's Tabaqui the jackal. He gossips, causes trouble and eats rubbish.", "despise", "really hate",
          "Someone who spreads tales can turn neighbours against each other."),
     ]  # fmt: skip
+    # The same, for the sample about web pages.
+    TECH_HEARD = [
+        "First the browser checks its cache.",
+        "If you were there recently it goes straight to the site.",
+        "Otherwise it asks the DNS resolver.",
+        "And then it connects and gets the page.",
+    ]
+    TECH_KEYS = ["cache|saved", "recently|straight", "dns|resolver", "ip|number|servers?", "connects?|page"]
+    TECH_EXPLAINED = [
+        ("The browser checks its own notes before bothering anyone else.", "cache", "a store of saved things",
+         "Looking at home is much faster than asking someone far away."),
+        ("If you were just there, it remembers the way.", "recently", "a short time ago",
+         "It saves asking the same question twice."),
+        ("If it doesn't know the way, it asks something that does.", "resolver", "the thing that looks it up",
+         "People remember names, but computers find each other by number."),
+        ("That helper keeps asking around until it has the site's number.", "IP address", "the site's number on the internet",
+         "No single server knows every address, so each one points to the next."),
+        ("Now it knows where to go, so it goes and gets the page.", "connect", "open a line to",
+         "It shows how much happens before you see anything."),
+    ]
+    TECH_MADE_UP = [
+        ("So basically, the browser checks under a penguin!", ["🐧", "🔍"]),
+        ("So basically, a giraffe remembers where you've been!", ["🦒", "💾"]),
+        ("So basically, the browser asks an octopus for directions!", ["🐙", "🌐"]),
+        ("So basically, a kangaroo hops from server to server!", ["🦘", "📍"]),
+        ("So basically, a whale swims over with the page!", ["🐳", "📄"]),
+    ]
     TAMIL = [
         "Father Wolf நல்லா தூங்கி எழுந்து, சோம்பல் முறிக்குறாரு.",
         "அம்மா மேல நாலு குட்டிங்களும் ஏறி விளையாடிட்டு கத்துதுங்க.",
@@ -615,6 +660,7 @@ class DemoBrain(Brain):
 
     def __init__(self, delay: float = 0.35):
         self._delay = delay
+        self._tech = False
 
     async def close(self):
         pass
@@ -625,16 +671,19 @@ class DemoBrain(Brain):
     async def read_page(self, name, data, mime):
         raise SarvamError("key", "needs a Sarvam key")
 
+    async def kind(self, lines):
+        self._tech = lines == TECH  # It can't hear, so it has to remember which sample is open.
+        return await super().kind(lines)
+
     async def hear(self, wav, what, turn=0):
         await self._wait()
-        lines = self.HEARD[what]
+        lines = self.TECH_HEARD if self._tech and what == "tell" else self.HEARD[what]
+        if self._tech and what == "fix":
+            return "Because computers find each other by IP address, a number."
         return lines[turn] if turn < len(lines) else ""
 
     async def speak(self, text, language=ENGLISH, friend=False):
         raise SarvamError("key", "needs a Sarvam key")
-
-    async def kind(self, lines):
-        return False, False, ""
 
     async def parts(self, lines, ideas=False):
         await self._wait()
@@ -644,21 +693,25 @@ class DemoBrain(Brain):
 
     async def explain(self, line, passage):
         await self._wait()
-        text, word, means, _ = self.EXPLAINED[SAMPLE.index(line)]
+        text, word, means, _ = self._entry(line)
         return {"text": text, "word": word, "means": means}
 
     async def reason(self, line, passage):
         await self._wait()
-        return {"text": self.EXPLAINED[SAMPLE.index(line)][3], "word": "", "means": ""}
+        return {"text": self._entry(line)[3], "word": "", "means": ""}
+
+    def _entry(self, line):
+        return self.TECH_EXPLAINED[TECH.index(line)] if line in TECH else self.EXPLAINED[SAMPLE.index(line)]
 
     async def translate(self, text, language):
         await self._wait()
-        if language != "ta-IN":
+        if language != "ta-IN" or text not in [entry[0] for entry in self.EXPLAINED]:
             raise SarvamError("key", "needs a Sarvam key")
         return self.TAMIL[[entry[0] for entry in self.EXPLAINED].index(text)]
 
     async def judge(self, telling, parts, latest=""):
         known = {part.text: key for part, key in zip(sample_parts(), self.KEYS, strict=True)}
+        known |= {part.text: key for part, key in zip(tech_diagram()[1], self.TECH_KEYS, strict=True)}
         return {
             i: 0.95 if re.search(rf"\b({known.get(part.text, '(?!)')})\b", telling.lower()) else 0.05
             for i, part in parts.items()
@@ -668,7 +721,27 @@ class DemoBrain(Brain):
         await self._wait()
         for i in wanted:
             line, scene = self.MADE_UP[i]
+            if game.ideas:
+                line, who = self.TECH_MADE_UP[i]
+                scene = {"place": "burst", "who": who, "sound": "TA-DA!", "mood": "happy"}
             game.parts[i].wrong = {"line": line, "scene": scene if "art" in scene else scenes.clean(scene)}
+
+    async def argue(self, game):
+        await self._wait()
+        line = "Why ask a phone book? In my day I shouted from my tree, and everyone heard me just fine!"
+        return Quarrel(game.parts[2].text, [line])
+
+    async def answer(self, quarrel, said):
+        await self._wait()
+        quarrel.tries += 1
+        if re.search(r"\b(ip|number|address|far|find|know|because|servers?)\b", said.lower()):
+            drawn = scenes.clean({"place": "burst", "who": ["👻", "📖"], "mood": "happy"})
+            line = "Fine. Nobody across the sea ever did shout back. Keep your phone book."
+            quarrel.end("won", line, {**drawn, "cap": "Computers need an address."})
+        elif quarrel.tries > 1:
+            quarrel.end("draw", DRAW, ended("Nobody won. Yet.", "tense"))
+        else:
+            quarrel.lines.append("That's not a reason! How would the browser find the site without asking?")
 
     async def strip(self, said):
         await self._wait()

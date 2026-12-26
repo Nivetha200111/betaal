@@ -19,6 +19,7 @@ from .brain import GLOAT, SAMPLE, Brain, DemoBrain, ended
 from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
 from .game import RECAP_POINTS, SURE, Game, Recap, Shelf
+from .samples import TECH
 from .sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
 
 STATIC = Path(__file__).parent / "static"
@@ -28,7 +29,7 @@ MAX_WAV_BYTES = 960_000
 MAX_REQUEST_BYTES = passage.MAX_FILE_BYTES + 100_000
 
 TROUBLE = {
-    "key": "That needs a Sarvam key. The sample works without one.",
+    "key": "That needs a Sarvam key. The samples work without one.",
     "scan": "I couldn't read that page. Try a sharper photo, or paste the text.",
     "hear": "I didn't catch that. Say it again?",
     "speak": "I lost my voice for a second. Try again.",
@@ -190,11 +191,11 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         file: Annotated[UploadFile | None, File()] = None,
         url: Annotated[str, Form(max_length=2000)] = "",
         text: Annotated[str, Form(max_length=200_000)] = "",
-        sample: Annotated[bool, Form()] = False,
+        sample: Annotated[Literal["", "story", "tech"], Form()] = "",
     ):
         title = ""
         if sample:
-            lines, trimmed = list(SAMPLE), False
+            lines, trimmed = list(TECH if sample == "tech" else SAMPLE), False
         else:
             if brain.demo:
                 raise SarvamError("key", "needs a Sarvam key")

@@ -80,7 +80,7 @@ def demo():
 
 
 def start(client):
-    return client.post("/api/passages", data={"sample": "true"}).json()
+    return client.post("/api/passages", data={"sample": "story"}).json()
 
 
 def tell(client, game, text, where="tell"):
@@ -381,6 +381,19 @@ async def test_a_loop_does_not_repeat_its_first_step():
     assert len(chart["kinds"]) == 3
 
 
+def test_the_tech_sample_works_out_loud_with_no_key(demo):
+    game = demo.post("/api/passages", data={"sample": "tech"}).json()
+    at, clip = f"/api/passages/{game['id']}", {"clip": ("a.wav", wav(), "audio/wav")}
+    assert game["argues"] and game["chart"]["kinds"][1] == "choice" and game["count"] == 5
+    drawn = [panel["part"] for _ in range(4) for panel in demo.post(f"{at}/tell", files=clip).json()["panels"]]
+    assert sorted(drawn) == [0, 1, 2, 4]
+    assert [gap["part"] for gap in demo.post(f"{at}/finish").json()["gaps"]] == [3]
+    assert not demo.post(f"{at}/argue").json()["ended"]
+    assert demo.post(f"{at}/answer", files=clip).json()["ended"] == "won"
+    assert all(demo.post(f"{at}/explain", json={"line": i}).json()["text"] for i in range(5))
+    assert len(demo.post(f"{at}/done").json()["panels"]) == 6
+
+
 def test_a_diagram_falls_back_to_a_comic(live, monkeypatch):
     async def kind(lines):
         return True, False, "steps"
@@ -418,6 +431,26 @@ async def test_a_reason_wins_and_two_tries_without_one_is_a_draw():
     assert not drawn.ended
     await Brain(Arguer(0.1)).answer(drawn, "still no")
     assert drawn.ended == "draw"
+
+
+async def test_betaal_never_says_the_models_field_names():
+    class Leaky(Arguer):
+        async def chat(self, system, user, schema, example):
+            return '{"line": "short: Computers use numbers.: who: }{", "short": "Computers use numbers.", "who": "🔢"}'
+
+    quarrel = Quarrel("p", ["l"])
+    await Brain(Leaky(0.9)).answer(quarrel, "they use numbers")
+    assert quarrel.lines[-1] == "Fine. You win. This once." and quarrel.scene["cap"] == "Computers use numbers."
+
+
+async def test_winning_never_ends_in_an_error():
+    class Mute(Arguer):
+        async def chat(self, system, user, schema, example):
+            return "not json"
+
+    quarrel = Quarrel("p", ["l"])
+    await Brain(Mute(0.9)).answer(quarrel, "they use numbers")
+    assert quarrel.ended == "won" and quarrel.lines[-1] == "Fine. You win. This once."
 
 
 async def test_a_murder_mystery_is_still_a_story():

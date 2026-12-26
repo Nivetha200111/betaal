@@ -196,7 +196,8 @@ function cover() {
     <div class="coupon"><p><span>To</span> Betaal, up the banyan tree</p><p><span>Here's</span> what I'm reading:</p>
       ${desk ? '<textarea id="box" rows="4" aria-label="A link, or the passage itself" placeholder="Paste a link, or a passage from anything"></textarea>' : ""}
       <button class="go" id="scan">${hello.demo ? "Try the sample" : desk ? "Read it with me" : "Scan a page"}</button>
-      <div class="links">${desk ? '<button class="link" id="snap" aria-label="Open a photo of a page">a photo</button>' : '<button class="link" id="paste" aria-label="Paste a link">a link</button>'}<button class="link" id="drop" aria-label="Open a file">a file</button>${hello.demo ? "" : '<button class="link" id="sample" aria-label="Try a sample">a sample</button>'}</div>${desk ? '<p class="drop">Or drop a file anywhere on this page.</p>' : ""}</div>
+      <div class="links">${desk ? '<button class="link" id="snap" aria-label="Open a photo of a page">a photo</button>' : '<button class="link" id="paste" aria-label="Paste a link">a link</button>'}<button class="link" id="drop" aria-label="Open a file">a file</button></div>
+      <div class="links try"><span>Or try</span><button class="link" id="sample" aria-label="Try a story, The Jungle Book">a story</button><button class="link" id="tech" aria-label="Try some tech, how a web page loads">some tech</button></div>${desk ? '<p class="drop">Or drop a file anywhere on this page.</p>' : ""}</div>
     <nav><button id="to-shelf">My books</button><button id="to-today">My day</button><button id="to-club">My club</button></nav>
     <input class="sr" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
     <input class="sr" type="file" id="file" accept="image/*,application/pdf,.txt,.md,text/plain" tabindex="-1" aria-hidden="true">`,
@@ -214,9 +215,10 @@ function cover() {
       },
       label,
     );
-  const sample = (event) => begin(event.currentTarget, form({ sample: "true" }), "Opening...");
-  scan.onclick = hello.demo ? sample : desk ? () => openText(scan, $("#box", s), begin) : () => $("#photo", s).click();
-  if (!hello.demo) $("#sample", s).onclick = sample;
+  const sample = (which) => (event) => begin(event.currentTarget, form({ sample: which }), "Opening...");
+  scan.onclick = hello.demo ? sample("story") : desk ? () => openText(scan, $("#box", s), begin) : () => $("#photo", s).click();
+  $("#sample", s).onclick = sample("story");
+  $("#tech", s).onclick = sample("tech");
   $("#drop", s).onclick = () => $("#file", s).click();
   const take = (file) => {
     const data = new FormData();

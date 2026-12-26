@@ -49,7 +49,7 @@ cp .env.example .env
 uv run uvicorn --factory app.main:create_app --port 8000
 ```
 
-Open http://localhost:8000. Put your key after `SARVAM_API_KEY=` in `.env` to use your own pages. Without a key it runs as a demo: only the sample passage works, and sample lines play instead of your voice. You can type to try your own words.
+Open http://localhost:8000. Put your key after `SARVAM_API_KEY=` in `.env` to use your own pages. Without a key it runs as a demo: only the two samples work, and sample lines play instead of your voice. You can type to try your own words.
 
 Phones only allow the microphone on `https` pages, so use a tunnel or a deployed link to try it on one.
 
@@ -83,4 +83,4 @@ Run one copy only, because the page someone is on lives in that server's memory.
 - **Clubs never see the book's text.** They see your telling, your points and a panel.
 - **Your books and their comics stay in your browser.**
 
-The sample is from *The Jungle Book* by Rudyard Kipling (1894), which is in the public domain.
+The story sample is from *The Jungle Book* by Rudyard Kipling (1894), which is in the public domain. The tech sample is our own.
