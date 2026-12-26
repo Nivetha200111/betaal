@@ -393,7 +393,13 @@ class Brain:
     async def read_page(self, name: str, data: bytes, mime: str, pages: int = 1) -> str:
         return await self._sarvam.read_page(name, data, mime, pages)
 
-    async def hear(self, wav: bytes, what: str, turn: int = 0) -> str:
+    async def hear(self, wav: bytes, what: str, turn: int = 0, names: list[str] | None = None) -> str:
+        """A retelling rambles, so Dictate tidies it. Short answers go to Saaras as spoken, and so does anything Dictate drops."""
+        if what == "tell":
+            try:
+                return await self._sarvam.dictate(wav, names or [])
+            except SarvamError:
+                pass
         return await self._sarvam.hear(wav)
 
     async def speak(self, text: str, language: str = ENGLISH, friend: bool = False) -> bytes:
@@ -402,10 +408,10 @@ class Brain:
     async def _ask(
         self, system: str, user: str, schema: dict, example: tuple[str, str], good=lambda answer: True
     ) -> dict:
-        """Ask for JSON, and once more if the answer can't be read or isn't `good`."""
+        """Ask for JSON, and again if the answer can't be read or isn't `good`. The last try goes to the other model."""
         for last in (False, False, True):
             try:
-                answer = _json(await self._sarvam.chat(system, user, schema, example))
+                answer = _json(await self._sarvam.chat(system, user, schema, example, backup=last))
             except SarvamError as error:
                 if last or "JSON" not in str(error):
                     raise
@@ -801,7 +807,7 @@ class DemoBrain(Brain):
         self._tech = lines == TECH  # It can't hear, so it has to remember which sample is open.
         return await super().kind(lines)
 
-    async def hear(self, wav, what, turn=0):
+    async def hear(self, wav, what, turn=0, names=None):
         await self._wait()
         lines = self.TECH_HEARD if self._tech and what == "tell" else self.HEARD[what]
         if self._tech and what == "fix":

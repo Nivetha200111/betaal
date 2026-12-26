@@ -349,7 +349,7 @@ async def test_any_opinion_answers_a_riddle_but_a_shrug_does_not():
         async def decide(self, state, questions):
             return {"opinion": 0.1 if "dunno" in state else 0.9}
 
-        async def chat(self, system, user, schema, example):
+        async def chat(self, system, user, schema, example, backup=False):
             return '{"line": "The thief\'s mother? I would have said the moon.", "short": "His mother stole it.", "who": "👵"}'
 
     riddle = Quarrel("Who is the thief?", ["Who is the thief?"], riddle=True)
@@ -372,7 +372,7 @@ async def test_he_never_repeats_the_example_or_reads_out_notes(line, short):
         async def decide(self, state, questions):
             return {"opinion": 0.9}
 
-        async def chat(self, system, user, schema, example):
+        async def chat(self, system, user, schema, example, backup=False):
             return json.dumps({"line": line, "short": short, "who": "👶"})
 
     riddle = Quarrel("Who is braver, Alice or the Rabbit?", ["Who is braver, Alice or the Rabbit?"], riddle=True)
@@ -384,7 +384,7 @@ async def test_he_never_repeats_the_example_or_reads_out_notes(line, short):
 @pytest.mark.parametrize("riddle", ["", "Who won? And why did he?", "So who played God here, Alice or the Rabbit?"])
 async def test_a_bad_riddle_is_swapped_for_a_spare_one(riddle):
     class Stuck(Arguer):
-        async def chat(self, system, user, schema, example):
+        async def chat(self, system, user, schema, example, backup=False):
             return json.dumps({"riddle": riddle})
 
     game = Game("Alice", ["Alice was bored.", "She followed the Rabbit down a hole."], [])
@@ -405,7 +405,7 @@ class Drawer:
     def __init__(self, **answer):
         self.answer = json.dumps({"title": "T", **answer})
 
-    async def chat(self, system, user, schema, example):
+    async def chat(self, system, user, schema, example, backup=False):
         return self.answer
 
     async def decide(self, state, questions):
@@ -484,7 +484,7 @@ class Arguer:
     async def decide(self, state, questions):
         return dict.fromkeys(questions, self.sure)
 
-    async def chat(self, system, user, schema, example):
+    async def chat(self, system, user, schema, example, backup=False):
         return '{"line": "Oh, all right then, have it your way.", "short": "Salt wakes food up.", "who": "🧂"}'
 
 
@@ -500,7 +500,7 @@ async def test_a_reason_wins_and_two_tries_without_one_is_a_draw():
 
 async def test_betaal_never_says_the_models_field_names():
     class Leaky(Arguer):
-        async def chat(self, system, user, schema, example):
+        async def chat(self, system, user, schema, example, backup=False):
             return '{"line": "short: Computers use numbers.: who: }{", "short": "Computers use numbers.", "who": "🔢"}'
 
     quarrel = Quarrel("p", ["l"])
@@ -510,7 +510,7 @@ async def test_betaal_never_says_the_models_field_names():
 
 async def test_winning_never_ends_in_an_error():
     class Mute(Arguer):
-        async def chat(self, system, user, schema, example):
+        async def chat(self, system, user, schema, example, backup=False):
             return "not json"
 
     quarrel = Quarrel("p", ["l"])
@@ -531,7 +531,7 @@ class Chatty:
         self.answers = list(answers)
         self.asked = []
 
-    async def chat(self, system, user, schema, example):
+    async def chat(self, system, user, schema, example, backup=False):
         self.asked.append(system)
         return self.answers.pop(0)
 
@@ -600,7 +600,7 @@ async def test_a_story_says_who_is_there_before_its_panels_are_drawn():
     asked = []
     chat = chatty.chat
 
-    async def listen(system, user, schema, example):
+    async def listen(system, user, schema, example, backup=False):
         asked.append(list(schema["properties"]["parts"]["items"]["properties"]))
         return await chat(system, user, schema, example)
 
@@ -609,3 +609,39 @@ async def test_a_story_says_who_is_there_before_its_panels_are_drawn():
     await Brain(chatty).parts(["One.", "Two.", "Three."], ideas=True)
     assert asked[0].index("there") < asked[0].index("scene") and "there" not in asked[1]
     assert parts[0].scene["who"] == ["👦"]
+
+
+class Ears:
+    """Hears one thing through Dictate and another through Saaras."""
+
+    def __init__(self, broken=False):
+        self.broken, self.names = broken, None
+
+    async def dictate(self, wav, names):
+        self.names = names
+        if self.broken:
+            raise SarvamError("hear", "HTTP 503")
+        return "tidy"
+
+    async def hear(self, wav):
+        return "as spoken"
+
+
+async def test_a_retelling_is_tidied_and_a_short_answer_is_not():
+    ears = Ears()
+    assert await Brain(ears).hear(b"", "tell", names=["Mowgli"]) == "tidy" and ears.names == ["Mowgli"]
+    assert await Brain(ears).hear(b"", "fix") == "as spoken"
+    assert await Brain(ears).hear(b"", "today") == "as spoken"
+    assert await Brain(Ears(broken=True)).hear(b"", "tell") == "as spoken"
+
+
+async def test_the_other_model_gets_the_last_try():
+    asked = []
+
+    class Muddled(Arguer):
+        async def chat(self, system, user, schema, example, backup=False):
+            asked.append(backup)
+            return '{"ok": true}' if backup else "not JSON"
+
+    assert await Brain(Muddled(0.9))._ask("s", "u", {}, ("q", "a")) == {"ok": True}
+    assert asked == [False, False, True]

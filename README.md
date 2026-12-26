@@ -34,7 +34,9 @@ There are no tests, scores to beat or streaks to lose.
 |---|---|
 | **Document AI** | Reads the scanned page |
 | **Sarvam 105B** | Picks the moments or ideas worth drawing, fills in the diagrams, explains lines, argues with you, invents Betaal's nonsense, and describes each panel |
-| **Saaras v4** | Hears the telling, in mixed languages |
+| **Dictate** | Hears you retell the page: drops the ums, keeps the corrected version when you slip, and spells the book's names right |
+| **Saaras v4** | Hears your corrections, arguments, riddle answers and daily minute, in mixed languages, and stands in if Dictate can't be reached |
+| **Token Factory** (Gemma 4) | Betaal's backup brain: takes over when Sarvam 105B is down or slow, or when its answers keep failing his checks |
 | **Sarvam Prism** | Tells a story from an idea, picks the kind of diagram, checks which way each yes/no arrow goes, works out which parts you told, and decides if your reason beats Betaal |
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |

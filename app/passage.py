@@ -13,6 +13,7 @@ from pypdf.errors import PyPdfError
 MAX_WORDS = 700
 MAX_PDF_PAGES = 2
 MAX_FILE_BYTES = 8_000_000
+MOST_NAMES = 40
 
 # A sentence ends at . ! ? or a danda, unless what follows starts in lower case.
 _SPLIT = re.compile(r"""(?<=[.!?।])\s+(?=[^\sa-z])|(?<=[.!?।]["”’'])\s+(?=[^\sa-z])""")
@@ -166,3 +167,9 @@ def from_html(html: str) -> tuple[str, str]:
         wider = _read(html, _Article.NEVER)
         title, texts = wider if _words(wider[1]) >= 25 else (title, texts)
     return title[:120], re.sub(r"\[\d+\]", "", " ".join(texts))  # Without footnote marks such as [12].
+
+
+def names(lines: list[str]) -> list[str]:
+    """The people and places in a passage: words with a capital that don't start a sentence."""
+    found = re.findall(r"(?<=[a-z,;] )[A-Z][a-z]{2,}(?:[ -][A-Z][a-z]+)*", " ".join(lines))
+    return list(dict.fromkeys(name for name in found if len(name) <= 40))[:MOST_NAMES]

@@ -173,14 +173,14 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             raise HTTPException(422, "I don't speak that one yet")
         return code
 
-    async def heard(clip: UploadFile | None, text: str, what: str, turn: int = 0) -> str:
+    async def heard(clip: UploadFile | None, text: str, what: str, turn: int = 0, names: list[str] | None = None) -> str:
         """What the reader said out loud, or typed."""
         if clip is None:
             return " ".join(text.split())
         audio = await clip.read(MAX_WAV_BYTES + 1)
         check_wav(audio)
         budget.check()
-        return await brain.hear(audio, what, turn)
+        return await brain.hear(audio, what, turn, names)
 
     @app.get("/api/hello")
     async def hello():
@@ -285,7 +285,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
     @app.post("/api/passages/{game_id}/tell")
     async def tell(game_id: str, clip: Clip = None, text: Typed = ""):
         game = game_of(game_id)
-        said = await heard(clip, text, "tell", len(game.heard))
+        said = await heard(clip, text, "tell", len(game.heard), passage.names(game.lines))
         new = []
         if said:
             game.heard.append(said)

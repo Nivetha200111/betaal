@@ -56,3 +56,9 @@ def test_a_heading_becomes_the_title_and_page_numbers_go():
     assert passage.heading(page) == "The Ten-Minute Tea"
     assert passage.tidy(page) == "Meena sold tea."
     assert passage.heading("No heading here") == "" and passage.tidy("# Only a heading") == "Only a heading"
+
+
+def test_names_are_found_but_first_words_are_not():
+    lines = ["Father Wolf woke up. The tiger Shere Khan had left the Waingunga River.", "Then Mowgli saw Shere Khan again."]
+    assert passage.names(lines) == ["Wolf", "Shere Khan", "Waingunga River", "Mowgli"]
+    assert passage.names(["ONE DAY it rained.", "மழை பெய்தது."]) == []

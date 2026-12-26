@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import io
+import json
 import zipfile
 from collections.abc import Callable
 
@@ -41,12 +42,17 @@ MAX_PAGE_TEXT = 2_000_000
 
 # Pay-as-you-go prices in credits, from https://docs.sarvam.ai/api/getting-started/pricing
 PER_SECOND_HEARD = 0.49 / 60
+PER_SECOND_DICTATED = 0.5 / 60
 PER_CHARACTER_SPOKEN = 2 / 1000
 PER_CHARACTER_TRANSLATED = 2 / 1000
 PER_PAGE_READ = 0.5
-PER_TOKEN_IN, PER_TOKEN_OUT = 10 / 1e6, 25 / 1e6
 PER_TOKEN_JUDGED = 4 / 1e6
 WAV_BYTES_PER_SECOND = 32_000
+
+# Sarvam 105B does the thinking. Gemma, on Token Factory, steps in when it is down, slow or stuck.
+# Each comes with its price per token in and out, and its own settings.
+THINKER = ("sarvam-105b", 10 / 1e6, 25 / 1e6, {"reasoning_effort": "medium"})
+BACKUP = ("gemma4", 35 / 1e6, 90 / 1e6, {})
 
 
 class SarvamError(Exception):
@@ -85,10 +91,10 @@ class Sarvam:
         await self._http.aclose()
         await self._plain.aclose()
 
-    async def _send(self, stage: str, method: str, path: str, **kwargs) -> dict:
+    async def _send(self, stage: str, method: str, path: str, tries: int = len(RETRY_WAITS), **kwargs) -> dict:
         """One call, tried again if the server is busy or failing."""
         problem = ""
-        for wait in RETRY_WAITS:
+        for wait in RETRY_WAITS[:tries]:
             await asyncio.sleep(wait)
             try:
                 response = await self._http.request(method, path, **kwargs)
@@ -116,6 +122,18 @@ class Sarvam:
         )
         self.spend(len(wav) / WAV_BYTES_PER_SECOND * PER_SECOND_HEARD)
         return (body.get("transcript") or "").strip()
+
+    async def dictate(self, wav: bytes, names: list[str]) -> str:
+        """What the reader meant to say: no ums, slips put right, and the book's names spelled the book's way."""
+        data = {"mode": "codemix"}
+        if names:
+            data["vocabulary"] = json.dumps([{"word": name} for name in names])
+        body = await self._send(
+            "hear", "POST", "/v2/dictate", tries=1, files={"file": ("telling.wav", wav, "audio/wav")}, data=data
+        )
+        if not body.get("degraded"):  # Sarvam doesn't charge for one it couldn't tidy, and sends the plain words.
+            self.spend(len(wav) / WAV_BYTES_PER_SECOND * PER_SECOND_DICTATED)
+        return (body.get("text") or "").strip()
 
     async def speak(self, text: str, language: str = ENGLISH, friend: bool = False) -> bytes:
         """A line from the page, or Betaal's line, as MP3."""
@@ -155,31 +173,46 @@ class Sarvam:
         self.spend(len(text[:1000]) * PER_CHARACTER_TRANSLATED)
         return (body.get("translated_text") or "").strip()
 
-    async def chat(self, system: str, user: str, schema: dict, example: tuple[str, str]) -> str:
-        """One JSON answer from Sarvam 105B, shaped by a schema and shown a question already answered well."""
+    async def chat(self, system: str, user: str, schema: dict, example: tuple[str, str], backup: bool = False) -> str:
+        """One JSON answer, shaped by a schema and shown a question already answered well.
+
+        Sarvam 105B answers, unless it fails or `backup` asks for the other model."""
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": example[0]},
+            {"role": "assistant", "content": example[1]},
+            {"role": "user", "content": user},
+        ]
+        if not backup:
+            try:
+                return await self._think(THINKER, messages, schema)
+            except SarvamError:
+                pass
+        return await self._think(BACKUP, messages, schema)
+
+    async def _think(self, thinker: tuple[str, float, float, dict], messages: list[dict], schema: dict) -> str:
+        model, per_token_in, per_token_out, settings = thinker
         payload = {
-            "model": "sarvam-105b",
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": example[0]},
-                {"role": "assistant", "content": example[1]},
-                {"role": "user", "content": user},
-            ],
+            "model": model,
+            "messages": messages,
             "temperature": 0.5,
             "max_tokens": 4000,
-            "reasoning_effort": "medium",
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {"name": "answer", "strict": True, "schema": schema},
             },
+            **settings,
         }
-        body = await self._send("think", "POST", "/v2/chat/completions", json=payload, timeout=60)
+        body = await self._send("think", "POST", "/v2/chat/completions", tries=2, json=payload, timeout=40)
         usage = body.get("usage") or {}
-        self.spend(usage.get("prompt_tokens", 0) * PER_TOKEN_IN + usage.get("completion_tokens", 0) * PER_TOKEN_OUT)
+        self.spend(usage.get("prompt_tokens", 0) * per_token_in + usage.get("completion_tokens", 0) * per_token_out)
         try:
-            return (body["choices"][0]["message"]["content"] or "").strip()
+            found = (body["choices"][0]["message"]["content"] or "").strip()
         except (KeyError, IndexError, TypeError) as error:
             raise SarvamError("think", "reply had no message") from error
+        if not found:
+            raise SarvamError("think", "reply was empty")
+        return found
 
     async def decide(self, state: str, questions: dict[str, str]) -> dict[str, float]:
         """Yes-or-no questions about one text, answered by Prism. Returns the chance of yes for each."""

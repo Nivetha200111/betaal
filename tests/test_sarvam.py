@@ -45,6 +45,53 @@ def test_hear_asks_saaras_for_the_mix_as_spoken():
     assert b"codemix" in seen["body"] and b"saaras:v4" in seen["body"] and b"unknown" in seen["body"]
 
 
+def test_dictate_is_told_the_names_and_nothing_else_about_the_book():
+    seen, spent = {}, []
+
+    def handler(request):
+        seen["path"], seen["body"] = request.url.path, request.content
+        return httpx.Response(
+            200, json={"text": " Mowgli ran. ", "transcript": "um Mogli ran", "degraded": seen.get("degraded")}
+        )
+
+    async def use(client):
+        client.spend = spent.append
+        return await client.dictate(b"\0" * 32_000 * 60, ["Mowgli"])
+
+    assert call(handler, use) == "Mowgli ran."
+    assert seen["path"] == "/v2/dictate" and b'[{"word": "Mowgli"}]' in seen["body"] and b"codemix" in seen["body"]
+    assert [round(credits, 3) for credits in spent] == [0.5]
+    seen["degraded"] = "llm_timeout"
+    call(handler, use)
+    assert len(spent) == 1  # One it couldn't tidy is free.
+    call(handler, lambda c: c.dictate(b"RIFF", []))
+    assert b"vocabulary" not in seen["body"]
+
+
+def test_gemma_steps_in_when_sarvam_105b_fails():
+    asked, spent = [], []
+
+    def handler(request):
+        model = json.loads(request.content)["model"]
+        asked.append(model)
+        if model == "sarvam-105b":
+            return handler.trouble
+        usage = {"prompt_tokens": 1_000_000, "completion_tokens": 0}
+        return httpx.Response(200, json={"choices": [{"message": {"content": "{}"}}], "usage": usage})
+
+    async def use(client):
+        client.spend = spent.append
+        return await client.chat("s", "u", {}, ("q", "a"))
+
+    handler.trouble = httpx.Response(503)
+    assert call(handler, use) == "{}" and asked == ["sarvam-105b", "sarvam-105b", "gemma4"] and spent == [35]
+    asked.clear()
+    handler.trouble = httpx.Response(200, json={"choices": [{"message": {"content": ""}}]})
+    assert call(handler, use) == "{}" and asked == ["sarvam-105b", "gemma4"]
+    asked.clear()
+    assert call(handler, lambda c: c.chat("s", "u", {}, ("q", "a"), backup=True)) == "{}" and asked == ["gemma4"]
+
+
 def test_a_busy_server_gets_one_more_try():
     replies = [httpx.Response(503), httpx.Response(200, json={"transcript": "ok"})]
     assert call(lambda request: replies.pop(0), lambda c: c.hear(b"RIFF")) == "ok"
