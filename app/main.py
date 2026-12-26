@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import links, passage
-from .brain import GLOAT, SAMPLE, Brain, DemoBrain, ended
+from .brain import GLOAT, HUSH, SAMPLE, Brain, DemoBrain, ended
 from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
 from .game import RECAP_POINTS, SURE, Game, Recap, Shelf
@@ -333,7 +333,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
     def quarrel_of(game: Game) -> dict:
         """Where the argument stands. `turn` is the line Betaal said last."""
         quarrel = game.quarrel
-        shown = {"line": quarrel.lines[-1], "turn": len(quarrel.lines) - 1, "ended": quarrel.ended}
+        shown = {"line": quarrel.lines[-1], "turn": len(quarrel.lines) - 1, "ended": quarrel.ended, "riddle": quarrel.riddle}
         return {**shown, "scene": quarrel.scene or game.disputed().scene}
 
     def arguing(game_id: str) -> Game:
@@ -344,7 +344,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
 
     @app.post("/api/passages/{game_id}/argue")
     async def argue(game_id: str):
-        """Betaal doesn't believe a word of it."""
+        """Betaal doesn't believe a word of it, or has a riddle about it."""
         game = game_of(game_id)
         if not game.argues or not game.lines:
             raise HTTPException(404, "Nothing to argue about")
@@ -368,7 +368,10 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
     async def concede(game_id: str):
         """The reader agrees with Betaal. He'll never let them forget it."""
         game = arguing(game_id)
-        game.quarrel.end("lost", GLOAT, ended("Betaal wins this one.", "happy"))
+        if game.quarrel.riddle:
+            game.quarrel.end("lost", HUSH, ended("The king kept quiet.", "tense"))
+        else:
+            game.quarrel.end("lost", GLOAT, ended("Betaal wins this one.", "happy"))
         return quarrel_of(game)
 
     @app.post("/api/passages/{game_id}/done")

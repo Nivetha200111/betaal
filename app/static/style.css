@@ -75,6 +75,35 @@ textarea { resize: none; }
 #cover .say { position: absolute; z-index: 2; right: 14px; top: 31%; width: 41%; filter: none; }
 #cover .bubble { font: 400 20px/1.12 Bangers, sans-serif; letter-spacing: 0.03em; text-align: center; border-width: 3px; border-radius: 50% / 46%; padding: 17px 14px 14px; }
 #cover .say::after { top: calc(50% - 13px); left: -15px; }
+/* The night road, and the king walking it with Betaal over his shoulder. */
+/* The close-up: the country slides by, the king steps, and Betaal's own swing keeps time with him */
+#cover .road { container-type: size; overflow: clip; }
+.road > * { --h: min(119cqh, 113cqw); }
+/* the frame is drawn again on top, so the mist stays inside it */
+#cover .road::before { content: ""; position: absolute; inset: 0; z-index: 4; border: 5px solid var(--ink); border-radius: 4px; pointer-events: none; }
+.road .view { position: absolute; inset: 0; }
+#cover .road .say { z-index: 5; top: max(12px, 100cqh - var(--h) * 0.83 - 118px); left: 12px; right: auto; bottom: auto; width: 43%; }
+#cover .road .say::after { inset: auto 17% -10px auto; rotate: -118deg; }
+.road .moon { position: absolute; left: 33%; top: -7%; width: min(46cqw, 62cqh); }
+.road .fire { position: absolute; left: 80%; bottom: 24%; width: 26cqw; }
+.road .pass { position: absolute; left: 0; bottom: 0; height: 100%; width: auto; aspect-ratio: 1170 / 440; max-width: none; will-change: transform; animation: pass 46s linear infinite; }
+.road .mid { animation-duration: 15s; }
+.road .near { animation-duration: 5.2s; }
+@keyframes pass { to { transform: translateX(-33.3333%); } }
+.road .fog { animation-duration: 24s; }
+.road .behind { animation-duration: 34s; }
+/* His feet are below the frame. A tall panel leaves sky over them for the speech bubble. */
+#cover .duo { position: absolute; right: max(1cqw, 46cqw - var(--h) * 0.4523); bottom: calc(var(--h) * -0.085); height: var(--h); width: auto; aspect-ratio: 900 / 995; transform-origin: 62% 100%; animation: step 0.8s ease-in-out infinite, sway 1.6s ease-in-out infinite; animation-composition: add; }
+@container (min-height: 480px) { #cover .road .say { width: 52%; left: 5cqw; } #cover .road .say::after { right: 33%; } }
+@keyframes step { 50% { transform: translateY(-1.5%); } }
+@keyframes sway { 0%, 100% { transform: rotate(-0.8deg); } 50% { transform: rotate(0.8deg); } }
+.way { flex: none; display: flex; height: 62px; border: 4px solid var(--ink); border-radius: 4px 6px 3px 5px / 5px 3px 6px 3px; background: #1a2750; overflow: hidden; }
+#road { flex: 1; min-width: 0; padding: 4px 6px 2px; }
+#road svg { display: block; width: 100%; height: 100%; }
+.way > :last-child { flex: none; width: 41%; display: grid; align-content: center; padding: 3px 9px 0; border-left: 4px solid var(--ink); background: #eab13a; text-align: left; }
+.way b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: 400 16.5px/1.02 Bangers, sans-serif; letter-spacing: 0.03em; color: #a5301a; }
+.way small { font: 700 13px/1.15 "Baloo Thambi 2", sans-serif; }
+.sheet.old p { font-size: 16.5px; line-height: 1.4; }
 .coupon { flex: none; padding: 9px 12px 2px; border: 2.5px dashed var(--ink); background: #f7edd2; font: 400 17px/1.35 "Special Elite", "Courier New", monospace; position: relative; }
 .coupon::before { content: "\2702"; position: absolute; top: -15px; left: 16px; font: 24px/1 system-ui; background: linear-gradient(#0000 12px, #f7edd2 0); padding: 0 3px; }
 .coupon p { border-bottom: 1.5px solid #231a1c55; padding: 2px 2px 0; white-space: nowrap; overflow: hidden; }
@@ -86,6 +115,9 @@ textarea { resize: none; }
 #cover .links .link:active::before { background: #cf4527; }
 #cover .try { align-items: center; margin-top: -9px; padding-top: 0; font-size: 15px; }
 #cover .try span { padding-top: 5px; color: #6d4a35; }
+#cover .try .link { padding: 0 14px; margin: 4px 0; border: 3px solid var(--ink); border-radius: 4px 6px 3px 5px / 5px 3px 6px 3px; background: #f3cf72; }
+#cover .try .link::before { content: none; }
+#cover .try .link:active { background: #eab13a; }
 #cover nav { flex: none; display: flex; border: 4px solid var(--ink); border-radius: 3px 5px 2px 6px / 5px 3px 6px 2px; background: #1d6f78; }
 #cover nav button { flex: 1; min-height: 46px; padding-top: 3px; font: 400 20px/1 Bangers, sans-serif; letter-spacing: 0.04em; color: #fff3d3; }
 #cover nav button + button { border-left: 4px solid var(--ink); }
@@ -298,6 +330,9 @@ body:has(.sheet) #toast { top: calc(18px + env(safe-area-inset-top)); bottom: au
   #cover .links .link::before { width: 16px; height: 16px; margin-right: 9px; }
   #cover .coupon .drop { padding-top: 12px; border: 0; font-size: 17px; white-space: normal; color: #6d4a35; }
   #cover nav button { min-height: 60px; font-size: 25px; }
+  .way { height: 84px; }
+  .way b { font-size: 22px; }
+  .way small { font-size: 16px; }
 
   #read .bar h1 { font-size: 30px; }
   #read .text { padding: 20px 28px 40px; font-size: 23px; line-height: 1.56; }
@@ -386,6 +421,9 @@ body:has(.sheet) #toast { top: calc(18px + env(safe-area-inset-top)); bottom: au
   #cover .coupon .go { margin: 10px 0 2px; }
   #cover .coupon .drop { padding-top: 0; font-size: 15px; }
   #cover nav button { min-height: 50px; font-size: 22px; }
+  .way { height: 64px; }
+  .way b { font-size: 18px; }
+  .way small { font-size: 14px; }
   #cover .bubble { padding: 20px 16px 15px; font-size: 22px; }
   .box { font-size: 20px; }
   .box b { font-size: 23px; }
@@ -422,3 +460,9 @@ body:has(.sheet) #toast { top: calc(18px + env(safe-area-inset-top)); bottom: au
   #read .text span:not(.on):hover { background: #f5cd6c66; }
 }
 #app.over::before { content: "Drop it! I'll read it."; position: absolute; z-index: 60; inset: 14px; display: grid; place-items: center; border: 5px dashed var(--ink); background: #eab13aee; font: 400 44px/1.1 Bangers, sans-serif; letter-spacing: 0.03em; color: var(--dry); }
+/* A crease through the illustration reads as a seam on narrow devices. */
+#cover:has(.road)::before { content: none; }
+@media (max-width: 899px) {
+  #cover .way #now b { display: block; white-space: nowrap; text-overflow: ellipsis; }
+  #cover .way #now small { white-space: nowrap; font-size: clamp(11px,3.4vw,13px); }
+}

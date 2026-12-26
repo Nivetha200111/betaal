@@ -2,6 +2,7 @@ import { KING_DEFS, NIGHT_DEFS, betaal, king, wake } from "/static/cast.js";
 import { diagram, gapIn } from "/static/charts.js";
 import { DEFS, blank, esc, page, picture, sfx, single } from "/static/kit.js";
 import { Listener, hush, play, unlock } from "/static/audio.js";
+import { TALES, blow, carrying, country, milestones, mist } from "/static/road.js";
 
 const $ = (q, root = document) => root.querySelector(q);
 const $$ = (q, root = document) => [...root.querySelectorAll(q)];
@@ -13,7 +14,7 @@ const sheet = (chart, panels, fresh, at) => (chart ? diagram(chart, panels, fres
 
 /* ---------- what this phone remembers ---------- */
 const saved = JSON.parse(localStorage.getItem("betaal") || localStorage.getItem("retold") || "{}");
-const me = { language: "ta-IN", books: [], now: "", met: false, weeks: {}, member: "", ...saved };
+const me = { language: "ta-IN", books: [], now: "", met: false, weeks: {}, member: "", road: null, ...saved };
 for (const old of ["missed", "known", "why"]) delete me[old];
 const keep = () => localStorage.setItem("betaal", JSON.stringify(me));
 const week = () => {
@@ -32,6 +33,27 @@ function open(title) {
   me.met = true;
   keep();
   return book;
+}
+/* The night road: the reader is King Vikram, and every page told carries Betaal one step from his tree. */
+const PATIENCE = 3; // Days without a page before he flies home.
+const date = () => new Date().toLocaleDateString("en-CA");
+const daysAway = () => Math.round((Date.parse(date()) - Date.parse(me.road.last)) / 864e5) || 0;
+function road() {
+  // Pages told before there was a road still count.
+  me.road ??= { step: me.books.reduce((sum, book) => sum + book.pages.length, 0) % TALES, last: date(), away: false, trips: 0 };
+  if (!me.road.away && me.road.step && daysAway() >= PATIENCE) me.road.away = true;
+  return me.road;
+}
+/** One page told. If he had flown home, it fetches him back to where the king left off. */
+function walk() {
+  const now = road();
+  const fetched = now.away;
+  if (!fetched) now.step = now.step >= TALES ? 1 : now.step + 1;
+  if (!fetched && now.step === TALES) now.trips += 1;
+  Object.assign(now, { away: false, last: date() });
+  if (fetched) return "He's back over your shoulder. Walk on!";
+  if (now.step === TALES) return "You carried him the whole way. Nobody's done that in 900 years!";
+  return `That's ${now.step} of ${TALES} tales. I'll keep your place.`;
 }
 const pagesOf = (book) => `${book.pages.length} ${book.pages.length === 1 ? "page" : "pages"}`;
 
@@ -185,16 +207,28 @@ const hanging = (mood, words) => `<div class="hang">${TREE}<div class="pal">${be
 function cover() {
   const book = reading();
   const told = book?.pages.length;
-  const pages = me.weeks[week()] || 0;
   const desk = DESK.matches && !hello.demo;
+  const { step, away } = road();
+  const carried = step > 0 && !away;
+  const words = away
+    ? `${daysAway()} days without a page! I went home.`
+    : step === TALES
+      ? "We made it! Shall we go again?"
+      : told
+        ? ["And then? What happened next?!", "Tired already? One more page!", "Mind the puddle. What happened next?"][step % 3]
+        : book
+          ? "Ooh! What's it about?"
+          : "My head's empty. Tell me a story!";
   const s = show(
     "cover",
     `<div class="mast"><div class="no">No.<b>${book ? me.books.reduce((sum, b) => sum + b.pages.length, 0) + 1 : 1}</b></div><svg class="name" viewBox="0 0 300 84" role="img" aria-label="Betaal"><g font-family="Bangers" text-anchor="middle" font-size="84" letter-spacing="4" aria-hidden="true"><text x="154" y="74" fill="#231a1c" stroke="#231a1c" stroke-width="12" stroke-linejoin="round">BETAAL</text><text x="149" y="70" fill="#cf4527" stroke="#f6ead0" stroke-width="3" paint-order="stroke">BETAAL</text></g></svg></div>
-    <div class="art"><div class="frame">${TREE}${king()}</div><div class="pal">${betaal(told ? "shout" : "look")}</div>
-      ${book ? `<button id="now" class="box"><small>${told ? "The story so far" : "Now reading"}</small><b>${esc(book.title)}</b><small>${told ? `${pagesOf(book)}${pages ? `, ${pages} this week` : ""}. Turn&nbsp;back&nbsp;&rarr;` : "Read, then tell me"}</small></button>` : '<p class="box">You read it.<br>He gets it wrong.</p>'}
-      <div class="say"><div class="bubble">${told ? "And then? What happened next?!" : book ? "Ooh! What's it about?" : "My head's empty. Tell me a story!"}</div></div></div>
-    <div class="coupon"><p><span>To</span> Betaal, up the banyan tree</p><p><span>Here's</span> what I'm reading:</p>
-      ${desk ? '<textarea id="box" rows="4" aria-label="A link, or the passage itself" placeholder="Paste a link, or a passage from anything"></textarea>' : ""}
+    ${carried ? `<div class="art road"><div class="view" role="img" aria-label="Betaal rides on King Vikram's back along the night road, talking in his ear.">${country(step)}${mist("behind")}${carrying()}${mist("front")}</div><div class="say"><div class="bubble">${words}</div></div></div>` : `<div class="art">
+      <div class="frame">${TREE}${king()}</div><div class="pal">${betaal(away ? "sly" : told ? "shout" : "look")}</div>
+      <p class="box">${away ? "He flew back<br>to his tree!" : "You read it.<br>He gets it wrong."}</p>
+      <div class="say"><div class="bubble">${words}</div></div></div>`}
+    <div class="way"><button id="road" aria-label="The night road: ${step} of ${TALES} tales carried${away ? ". Betaal has flown home" : ""}. What is this?">${milestones(step, away)}</button>${book ? `<button id="now"><b>${esc(book.title)}</b><small>${told ? `${pagesOf(book)}. Turn back` : "Read, then tell me"}</small></button>` : `<p><b>The night road</b><small>${step} of ${TALES} tales</small></p>`}</div>
+    <div class="coupon"><p><span>To</span> Betaal, ${carried ? "over my shoulder" : "up the banyan tree"}</p><p><span>Here's</span> what I'm reading:</p>
+      ${desk ? '<textarea id="box" rows="4" aria-label="A link, or the passage itself" placeholder="Paste a link or a passage"></textarea>' : ""}
       <button class="go" id="scan">${hello.demo ? "Try the sample" : desk ? "Read it with me" : "Scan a page"}</button>
       <div class="links">${desk ? '<button class="link" id="snap" aria-label="Open a photo of a page">a photo</button>' : '<button class="link" id="paste" aria-label="Paste a link">a link</button>'}<button class="link" id="drop" aria-label="Open a file">a file</button></div>
       <div class="links try"><span>Or try</span><button class="link" id="sample" aria-label="Try a story, The Jungle Book">a story</button><button class="link" id="tech" aria-label="Try some tech, how a web page loads">some tech</button></div>${desk ? '<p class="drop">Or drop a file anywhere on this page.</p>' : ""}</div>
@@ -202,6 +236,7 @@ function cover() {
     <input class="sr" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
     <input class="sr" type="file" id="file" accept="image/*,application/pdf,.txt,.md,text/plain" tabindex="-1" aria-hidden="true">`,
   );
+  if (carried) blow($(".duo", s)).catch(() => {});
   const scan = $("#scan", s);
   const begin = (button, fields, label) =>
     busy(
@@ -247,6 +282,7 @@ function cover() {
   $("#to-today", s).onclick = today;
   $("#to-club", s).onclick = club;
   $("#to-shelf", s).onclick = shelf;
+  $("#road", s).onclick = () => tale(s);
   if (book) $("#now", s).onclick = () => (told ? story(book) : shelf());
   if (shared) {
     offer(shared);
@@ -752,14 +788,14 @@ function argue(quarrel) {
     return { ...now, right: Boolean(now.ended), mood: face[now.ended] };
   };
   const s = question({
-    top: "Betaal disagrees!",
+    top: quarrel.riddle ? "One riddle, O king..." : "Betaal disagrees!",
     scene: quarrel.scene,
     says: quarrel.line,
     mood: "sly",
-    ask: "Why is he wrong?",
-    go: "Argue back",
-    again: "Argue back",
-    quit: "Good point",
+    ask: quarrel.riddle ? "Who, and why?" : "Why is he wrong?",
+    go: quarrel.riddle ? "Answer him" : "Argue back",
+    again: quarrel.riddle ? "Answer him" : "Argue back",
+    quit: quarrel.riddle ? "Keep quiet" : "Good point",
     answer: async (body) => heard(await api(`passages/${game.id}/answer`, body)),
     giveUp: async () => heard(await api(`passages/${game.id}/concede`)),
     next: done,
@@ -777,16 +813,27 @@ async function done() {
   book.pages = [...book.pages, { title: result.title, panels: result.panels, said: result.said.slice(0, 500), ...(result.chart && { chart: result.chart }) }].slice(-80);
   Object.assign(result, { id: game.id, book: book.title, page: book.pages.length });
   me.weeks = { [week()]: (me.weeks[week()] || 0) + 1 };
+  result.walked = walk();
   keep();
   finished();
 }
 
+/** What the road is, in the words of the old story. */
+function tale(s) {
+  const sheet = popUp(
+    s,
+    `<div class="sheet old" aria-label="The old tale"><h2>The old tale</h2><p>King Vikram had to carry a ghost from his tree to a yogi's fire, without a word. On the way, Betaal told him stories. The king could never keep quiet, and each time he spoke, Betaal flew home.</p>
+    <p><b>Now you're the king.</b> Every page you tell him is one step. Leave him for ${PATIENCE} days and he flies back to his tree. One page fetches him again, and your comics are always safe.</p><button class="go">Walk on</button><button class="link">Close</button></div>`,
+  );
+  $(".go", sheet).onclick = $(".link", sheet).onclick = () => shut(s);
+  $(".go", sheet).focus();
+}
 function finished() {
   const s = show(
     "page",
-    `<div class="pal">${betaal("glee")}</div>${bar(result.ended === "won" ? "You beat Betaal!" : "You made this!")}
+    `<div class="pal">${betaal("glee")}</div>${bar(result.ended !== "won" ? "You made this!" : result.riddle ? "The king has spoken!" : "You beat Betaal!")}
     <div class="sheet-wrap"><div class="comic slam">${sheet(result.chart, result.panels)}</div></div>
-    <p class="note"><b>${esc(result.book)}, page ${result.page}</b>Stop any time. I'll keep your place.</p>
+    <p class="note"><b>${esc(result.book)}, page ${result.page}</b>${result.walked}</p>
     <div class="row"><button class="ghost" id="share">${result.chart ? "Share my diagram" : "Share a panel"}</button><button class="ghost" id="send">Send to my club</button></div>
     <button class="go">Keep reading</button>`,
   );
@@ -873,6 +920,8 @@ function today() {
       button,
       async () => {
         recap = await api("today", data);
+        if (!road().away) me.road.last = date(); // A minute with him counts as company.
+        keep();
         strip();
       },
       "Drawing...",

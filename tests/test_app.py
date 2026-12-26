@@ -7,10 +7,10 @@ from fastapi.testclient import TestClient
 from pypdf import PdfWriter
 
 from app import links
-from app.brain import SAMPLE, Brain, DemoBrain, sample_parts
+from app.brain import SAMPLE, SPARE, Brain, DemoBrain, sample_parts
 from app.budget import Budget, SpentError, visitor_from
 from app.clubs import Clubs
-from app.game import Part, Quarrel
+from app.game import Game, Part, Quarrel
 from app.main import create_app
 from app.sarvam import SarvamError
 
@@ -327,9 +327,68 @@ def test_serious_things_get_no_jokes(live):
     assert live.post(f"/api/passages/{game['id']}/argue").status_code == 404
 
 
-def test_stories_are_not_argued_with(demo):
-    game = start(demo)
-    assert not game["ideas"] and demo.post(f"/api/passages/{game['id']}/argue").status_code == 404
+def test_a_story_ends_with_a_riddle(demo):
+    game = demo.post("/api/passages", data={"sample": "story"}).json()
+    at = f"/api/passages/{game['id']}"
+    riddle = demo.post(f"{at}/argue").json()
+    assert not game["ideas"] and game["argues"] and riddle["riddle"] and riddle["line"].endswith("?")
+    solved = demo.post(f"{at}/answer", data={"text": "the wolves, they were mean first"}).json()
+    page = demo.post(f"{at}/done").json()
+    assert solved["ended"] == page["ended"] == "won" and page["riddle"] and page["panels"][-1]["cap"] == "The wolves were rude."
+
+
+def test_keeping_quiet_about_a_riddle(demo):
+    game = demo.post("/api/passages", data={"sample": "story"}).json()
+    demo.post(f"/api/passages/{game['id']}/argue")
+    quiet = demo.post(f"/api/passages/{game['id']}/concede").json()
+    assert quiet["ended"] == "lost" and "head" in quiet["line"]
+
+
+async def test_any_opinion_answers_a_riddle_but_a_shrug_does_not():
+    class Judge(Arguer):
+        async def decide(self, state, questions):
+            return {"opinion": 0.1 if "dunno" in state else 0.9}
+
+        async def chat(self, system, user, schema, example):
+            return '{"line": "The thief\'s mother? I would have said the moon.", "short": "His mother stole it.", "who": "👵"}'
+
+    riddle = Quarrel("Who is the thief?", ["Who is the thief?"], riddle=True)
+    brain = Brain(Judge(0.9))
+    await brain.answer(riddle, "dunno")
+    assert not riddle.ended and riddle.lines[-1].startswith("Well?")
+    await brain.answer(riddle, "his mother")
+    assert riddle.ended == "won" and riddle.scene["cap"] == "His mother stole it."
+    shrug = Quarrel("Who is the thief?", ["Who is the thief?"], riddle=True, tries=1)
+    await brain.answer(shrug, "dunno")
+    assert shrug.ended == "draw"
+
+
+@pytest.mark.parametrize("line, short", [
+    ("Blame whoever started it, eh? I'd have blamed the cushion. It just sat there!", "The baby started it."),
+    ("We need to parse the user's request carefully. The user gave a JSON-like structure.", ","),
+])
+async def test_he_never_repeats_the_example_or_reads_out_notes(line, short):
+    class Stuck(Arguer):
+        async def decide(self, state, questions):
+            return {"opinion": 0.9}
+
+        async def chat(self, system, user, schema, example):
+            return json.dumps({"line": line, "short": short, "who": "👶"})
+
+    riddle = Quarrel("Who is braver, Alice or the Rabbit?", ["Who is braver, Alice or the Rabbit?"], riddle=True)
+    await Brain(Stuck(0.9)).answer(riddle, "Alice")
+    assert riddle.ended == "won" and riddle.lines[-1] == "Aha! The king has spoken!"
+    assert riddle.scene["cap"] == "The king has spoken!"
+
+
+@pytest.mark.parametrize("riddle", ["", "Who won? And why did he?", "So who played God here, Alice or the Rabbit?"])
+async def test_a_bad_riddle_is_swapped_for_a_spare_one(riddle):
+    class Stuck(Arguer):
+        async def chat(self, system, user, schema, example):
+            return json.dumps({"riddle": riddle})
+
+    game = Game("Alice", ["Alice was bored.", "She followed the Rabbit down a hole."], [])
+    assert (await Brain(Stuck(0.9)).argue(game)).lines == [SPARE]
 
 
 CACHE = "First the browser looks in its cache. If the page is there, it opens at once. If not, it asks the server."

@@ -34,13 +34,14 @@ class Part:
 
 @dataclass
 class Quarrel:
-    """Betaal disagreeing with a piece of non-fiction, and the reader standing up for it."""
+    """How Betaal ends a page. He disagrees with non-fiction, and asks a riddle about a story, as he did with the king."""
 
     point: str  # What the writer says, and Betaal won't accept.
     lines: list[str]  # What Betaal has said so far, oldest first.
     tries: int = 0
     ended: str = ""  # "won" or "draw" or "lost", from the reader's side.
     scene: dict | None = None  # The last panel of the page: how it ended.
+    riddle: bool = False
 
     def end(self, how: str, line: str, scene: dict) -> None:
         self.ended, self.scene = how, scene
@@ -95,7 +96,7 @@ class Game(Item):
 
     @property
     def argues(self) -> bool:
-        return self.ideas and not self.gentle
+        return not self.gentle
 
     def disputed(self) -> Part:
         """The part Betaal is arguing about: the one that shares the most words with his point."""
@@ -110,7 +111,7 @@ class Game(Item):
         if ended:
             panels.append(self.quarrel.scene)
         return {"title": self.title, "panels": panels, "points": self.points, "said": self.telling, "ended": ended,
-                "chart": self.chart}  # fmt: skip
+                "riddle": bool(ended) and self.quarrel.riddle, "chart": self.chart}  # fmt: skip
 
 
 @dataclass

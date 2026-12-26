@@ -18,7 +18,8 @@ FEWEST_PARTS = 3
 MOST_SENTENCES = 8
 
 
-PARTS = f"""Someone reading for pleasure is about to tell a friend about the bit they just read, and the friend draws it as a comic.
+PARTS = f"""Someone reading for pleasure is about to tell a friend about the bit they just read, and the friend draws it as a
+comic.
 Pick the moments worth telling, in the passage's order and true to it: what happens, who turns up, what is surprising.
 Cover its beginning, middle and end.
 "title" is the name of the piece, at most 5 words. For each part give:
@@ -101,9 +102,32 @@ on its own and agree with the writer. They may mix languages. If the English is 
 mention which language they speak.
 "who": one single emoji for what their reason is about. {_DATA}"""
 
+RIDDLE = f"""You are Betaal, an ancient, smug, funny ghost who has hung upside down from a banyan tree for 900 years. In the
+old tale you ended every story with a riddle, and the king had to answer. A reader has just told you a bit of a story.
+"riddle": your riddle about it, at most 24 easy, everyday words. One short sentence to set it up, then one question, with one
+question mark. The question asks the reader to judge the people in this bit: who was braver, who was more to blame, who was the
+bigger fool, or who was right. Name the two they must choose between. There is no correct answer, and two people who read the
+same page could disagree.
+Never ask what happened, because the reader has just told you. Use only what is in the passage, and be fair about what each of
+them really did. If you know the book, never hint at anything that comes later. Never mention gods, religion, politics,
+nationality or anyone's looks. {_DATA}"""
+
+SOLVED = f"""You are Betaal, an ancient, smug, funny ghost. You asked a reader a riddle about a story, and they gave their
+opinion. There is no right answer, so they win for having one.
+"line": show you understood who they picked and why, naming someone from your riddle, then grumble that you would have said
+something else. At most 20 words, to the reader, playful, never rude. Never tell them what happens later in the story.
+"short": the reader's opinion as a full sentence of 3 to 7 everyday words. It is printed on the last panel, so it must make
+sense on its own. They may mix languages. If the English is garbled, work out what they meant, and never mention which language
+they speak.
+"who": one single emoji for who or what they picked. {_DATA}"""
+
 # Said when nobody wins, so there is nothing to ask a model.
 DRAW = "We'll call it a draw. I'll be thinking about this for another 900 years."
 GLOAT = "Ha! 900 years up a tree, and still right about everything."
+WELL = "Well? Pick one! The king always had an opinion."
+SHRUG = "Can't decide? Fine. I've been thinking about it for 900 years too."
+SPARE = "I trust nobody, and I've been dead for 900 years. So who in this story would you trust with a secret?"
+HUSH = "Not a word? In the old tale, a king who kept quiet lost his head!"
 
 # Who barges into Betaal's version. Picked here, so the joke is always wrong, varied and safe.
 GUESTS = {
@@ -128,11 +152,16 @@ KIND = {
     "touchy": "Is this mainly medical advice, party politics, or about whether a religion is right?",
 }
 REASON = {"reason": "Does the reader's answer give a reason or an example, rather than only saying yes, no or you're wrong?"}
+OPINION = {
+    "opinion": "Does the reader's answer to the riddle give an opinion, such as picking someone, blaming someone or "
+    "defending someone?"
+}
 SENTENCE = {"type": "string", "minLength": 20}  # The model likes to leave fields blank if it can.
 EXPLAIN_SHAPE = _shape(text=SENTENCE, word=str, means=str)
 WHY_SHAPE = _shape(text=SENTENCE)
 RETELL_SHAPE = _shape(lines=[_shape(part=int, line=str, scene=scenes.SCHEMA)])
 ARGUE_SHAPE = _shape(point=SENTENCE, line=SENTENCE)
+RIDDLE_SHAPE = _shape(riddle=SENTENCE)
 PRESS_SHAPE = _shape(line=SENTENCE)
 YIELD_SHAPE = _shape(line=SENTENCE, short=str, who=str)
 STRIP_SHAPE = _shape(strip=[_shape(caption=str, scene=scenes.SCHEMA)])
@@ -205,6 +234,19 @@ PRESS_EXAMPLE = _example(
     }),
     line="Wrong, am I? Then tell me what all that water does to the poor thing.",
 )
+RIDDLE_EXAMPLE = _example(
+    f"<passage>{_CAT}</passage>\n<telling>the cat was angry because the baby took its cushion so it pulled it back</telling>",
+    riddle="The baby stole a cushion, and the cat stole it back with a baby on top. So who is the bigger thief?",
+)
+SOLVED_EXAMPLE = _example(
+    json.dumps({
+        "your riddle": "The baby stole a cushion, and the cat stole it back with a baby on top. So who is the bigger thief?",
+        "the reader said": "baby dhaan, it started the whole thing",
+    }),
+    line="Blame whoever started it, eh? I'd have blamed the cushion. It just sat there!",
+    short="The baby started it.",
+    who="👶",
+)
 YIELD_EXAMPLE = _example(
     json.dumps({
         "the writer says": "The best way to care for a cactus is to neglect it.",
@@ -270,14 +312,39 @@ def _sentences(text: str) -> list[str]:
     return [one for one in re.split(r"(?<=[.!?।])\s+", text.strip()) if len(one.split()) > 2][-MOST_SENTENCES:]
 
 
-def _spoken(answer: dict, key: str = "line", most: int = 200) -> str:
+def _said(answer: dict, key: str = "line", most: int = 200) -> str:
     """Something Betaal can say out loud, or nothing if the model let its own field names or brackets slip in."""
     said = _text(answer.get(key), most)
     return "" if re.search(r"[{}\[\]\"“”]\s*[:,{}]|[{}]|\b(line|short|who|point)\s*:", said) else said
 
 
+# Sarvam sometimes writes its private notes into the answer. He must never read them out.
+NOTES = re.compile(r"\bwe (need|have) to (parse|produce|output|respond|answer|write)|\blet'?s (parse|look at)|\braw user\b"
+                   r"|\bthe user'?s? (gave|request|message|wants|asked|said|provided)|\buser message\b", re.I)  # fmt: skip
+
+
+def _spoken(answer: dict, key: str = "line", most: int = 240) -> str:
+    """A line fit to be said out loud, or nothing."""
+    line = _said(answer, key, most)
+    return "" if NOTES.search(line) or len(re.findall(r"\w{2,}", line)) < 2 else line
+
+
 def _hosts(guest: str, item: dict) -> bool:
     return guest.split()[-1] in _text(item.get("line"), 90).lower()
+
+
+def _echoes(example: tuple[str, str], answer: dict) -> bool:
+    """Stuck models hand the worked example straight back, which would answer a question about some other story."""
+    shown = [one.lower() for one in json.loads(example[1]).values() if isinstance(one, str) and len(one) > 12]
+    said = [one.lower() for one in answer.values() if isinstance(one, str)]
+    return any(SequenceMatcher(None, one, two).ratio() > 0.75 for one in shown for two in said)
+
+
+def _riddles(answer: dict) -> bool:
+    """One question he can say in a breath, and nothing about gods."""
+    riddle = _spoken(answer, "riddle")
+    tidy = riddle.endswith("?") and riddle.count("?") == 1 and len(riddle.split()) <= 32
+    return tidy and not re.search(r"\bgod", riddle, re.I) and not _echoes(RIDDLE_EXAMPLE, answer)
 
 
 def _parrots(system: str, answer: dict) -> bool:
@@ -485,8 +552,17 @@ class Brain:
             game.parts[i].wrong = {"line": line, "scene": {**scene, "who": [GUESTS[guest], *others][:2]}}
 
     async def argue(self, game: Game) -> Quarrel:
-        """Betaal refuses to believe the writer."""
+        """Betaal refuses to believe the writer. After a story, he asks a riddle instead."""
         asked = f"<passage>{' '.join(game.lines)[:5000]}</passage>\n<telling>{game.telling[:2000]}</telling>"
+        if not game.ideas:
+            try:
+                answer = await self._ask(RIDDLE, asked, RIDDLE_SHAPE, RIDDLE_EXAMPLE, _riddles)
+            except SarvamError as error:
+                if "JSON" not in str(error):
+                    raise
+                answer = {}
+            riddle = _spoken(answer, "riddle") if _riddles(answer) and not _parrots(RIDDLE, answer) else SPARE
+            return Quarrel(riddle, [riddle], riddle=True)
         answer = await self._ask(
             ARGUE, asked, ARGUE_SHAPE, ARGUE_EXAMPLE, lambda found: len(_spoken(found)) > 15
         )
@@ -502,6 +578,8 @@ class Brain:
             english = await self._sarvam.translate(said, "auto", ENGLISH) or said
         except SarvamError:
             english = said
+        if quarrel.riddle:
+            return await self._solve(quarrel, said, english)
         talk = [f'Betaal does not believe that "{quarrel.point}" He said: "{quarrel.lines[-1]}" The reader answered: "{one}"'
                 for one in {said, english}]  # fmt: skip
         found = await asyncio.gather(*(self._sarvam.decide(one, REASON) for one in talk))
@@ -526,6 +604,35 @@ class Brain:
         drawn = scenes.clean({"place": "burst", "who": ["👻", answer.get("who")], "mood": "happy"})
         caption = _spoken(answer, "short", 60) or "The reader wins!"
         quarrel.end("won", _spoken(answer) or "Fine. You win. This once.", {**drawn, "cap": caption})
+
+    async def _solve(self, quarrel: Quarrel, said: str, english: str) -> None:
+        """A riddle has no right answer. Any opinion wins, and it becomes the last panel."""
+        talk = [f'Betaal asked: "{quarrel.point}" The reader answered: "{one}"' for one in {said, english}]
+        found = await asyncio.gather(*(self._sarvam.decide(one, OPINION) for one in talk))
+        if max(one["opinion"] for one in found) < SURE:
+            if quarrel.tries > 1:
+                return quarrel.end("draw", SHRUG, ended("The king is still thinking.", "calm"))
+            return quarrel.lines.append(WELL)
+        told = {"your riddle": quarrel.point, "the reader said": said}
+        if english != said:
+            told["in rough English"] = english
+        try:
+            answer = await self._ask(
+                SOLVED,
+                json.dumps(told, ensure_ascii=False),
+                YIELD_SHAPE,
+                SOLVED_EXAMPLE,
+                lambda found: bool(_spoken(found))
+                and 0 < len(_spoken(found, "short", 60)) < 46
+                and not _echoes(SOLVED_EXAMPLE, found),
+            )
+        except SarvamError:
+            answer = {}
+        if _echoes(SOLVED_EXAMPLE, answer):
+            answer = {}
+        drawn = scenes.clean({"place": "burst", "who": ["👻", answer.get("who")], "mood": "happy"})
+        caption = _spoken(answer, "short", 60) or "The king has spoken!"
+        quarrel.end("won", _spoken(answer) or "Aha! The king has spoken!", {**drawn, "cap": caption})
 
     async def strip(self, said: str) -> list[dict]:
         answer = await self._ask(
@@ -728,12 +835,23 @@ class DemoBrain(Brain):
 
     async def argue(self, game):
         await self._wait()
+        if not game.ideas:
+            riddle = (
+                "The jackal is so polite, and the wolves can't stand him. "
+                "So who is being rude here, the jackal or the wolves?"
+            )
+            return Quarrel(riddle, [riddle], riddle=True)
         line = "Why ask a phone book? In my day I shouted from my tree, and everyone heard me just fine!"
         return Quarrel(game.parts[2].text, [line])
 
     async def answer(self, quarrel, said):
         await self._wait()
         quarrel.tries += 1
+        if quarrel.riddle:
+            wolves = re.search(r"\bwol(f|ves)\b", said.lower())
+            drawn = scenes.clean({"place": "burst", "who": ["👻", "🐺" if wolves else "🦊"], "mood": "happy"})
+            cap = "The wolves were rude." if wolves else "The jackal started it."
+            return quarrel.end("won", "Hmm! I'd have blamed the moon. But the king has spoken.", {**drawn, "cap": cap})
         if re.search(r"\b(ip|number|address|far|find|know|because|servers?)\b", said.lower()):
             drawn = scenes.clean({"place": "burst", "who": ["👻", "📖"], "mood": "happy"})
             line = "Fine. Nobody across the sea ever did shout back. Keep your phone book."
