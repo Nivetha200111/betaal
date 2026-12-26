@@ -93,7 +93,7 @@ textarea { resize: none; }
 .road .fog { animation-duration: 24s; }
 .road .behind { animation-duration: 34s; }
 /* His feet are below the frame. A tall panel leaves sky over them for the speech bubble. */
-#cover .duo { position: absolute; right: max(1cqw, 46cqw - var(--h) * 0.4523); bottom: calc(var(--h) * -0.085); height: var(--h); width: auto; aspect-ratio: 900 / 995; transform-origin: 62% 100%; animation: step 0.8s ease-in-out infinite, sway 1.6s ease-in-out infinite; animation-composition: add; }
+#cover .duo { position: absolute; right: max(1cqw, 46cqw - var(--h) * 0.4523); bottom: calc(var(--h) * -0.085); height: var(--h); width: auto; aspect-ratio: 1040 / 995; transform-origin: 67% 100%; animation: step 0.8s ease-in-out infinite, sway 1.6s ease-in-out infinite; animation-composition: add; }
 @container (min-height: 480px) { #cover .road .say { width: 52%; left: 5cqw; } #cover .road .say::after { right: 33%; } }
 @keyframes step { 50% { transform: translateY(-1.5%); } }
 @keyframes sway { 0%, 100% { transform: rotate(-0.8deg); } 50% { transform: rotate(0.8deg); } }
