@@ -21,6 +21,7 @@ _ABOUT = f"""Someone just read a piece that explains something. They will explai
 diagram while they talk. Give 3 to 5 boxes, true to the passage. Add nothing that isn't in it.
 "title": what the diagram shows, at most 5 words. For each box in "boxes" give:
 "text": what the box says, as a full plain English sentence of 6 to 14 words that makes sense on its own.
+"gist": the same point the way a friend would say it, as a sentence of 4 to 8 words, with no numbers or extra details.
 "ask": a short question whose answer is that sentence, without giving the answer away.
 "icon": one single emoji for it.
 Labels are printed small, so use the fewest words that make sense, and keep technical names as the passage has them. {_DATA}"""
@@ -51,7 +52,13 @@ The diagram is a bar chart, so give the amounts the passage compares, all measur
 "unit": what goes after the number, such as "%" or "ms". Empty if there is none.""",
 }
 
-_BOX = {"text": {"type": "string", "minLength": 12}, "ask": str, "icon": str, "label": {"type": "string", "minLength": 2}}
+_BOX = {
+    "text": {"type": "string", "minLength": 12},
+    "gist": str,
+    "ask": str,
+    "icon": str,
+    "label": {"type": "string", "minLength": 2},
+}
 _MORE = {
     "steps": {"exit": str, "when": {"type": "string", "enum": ["", "yes", "no"]}},
     "versus": {"left": {"type": "string", "minLength": 1}, "right": {"type": "string", "minLength": 1}},
@@ -68,8 +75,8 @@ SHAPES = {
 }
 
 
-def _box(text: str, ask: str, icon: str, label: str, **more) -> dict:
-    return {"text": text, "ask": ask, "icon": icon, "label": label, **more}
+def _box(text: str, gist: str, ask: str, icon: str, label: str, **more) -> dict:
+    return {"text": text, "gist": gist, "ask": ask, "icon": icon, "label": label, **more}
 
 
 EXAMPLES = {
@@ -78,12 +85,16 @@ EXAMPLES = {
         "Otherwise you pay, and the clerk stamps it. A van then takes it to the depot.</passage>",
         title="Posting a parcel",
         boxes=[
-            _box("The clerk weighs the parcel first.", "What does the clerk do first?", "⚖️", "Weigh it", exit="", when=""),
-            _box("A parcel over two kilos has to be split up.", "What if the parcel is too big?", "📦", "Over two kilos?",
+            _box("The clerk weighs the parcel first.", "The clerk weighs it first.",
+                 "What does the clerk do first?", "⚖️", "Weigh it", exit="", when=""),
+            _box("A parcel over two kilos has to be split up.", "If it's too heavy you split it.",
+                 "What if the parcel is too big?", "📦", "Over two kilos?",
                  exit="Split it up", when="yes"),
-            _box("You pay and the clerk stamps the parcel.", "What happens at the counter next?", "💰", "Pay, get a stamp",
+            _box("You pay and the clerk stamps the parcel.", "You pay and get a stamp.",
+                 "What happens at the counter next?", "💰", "Pay, get a stamp",
                  exit="", when=""),
-            _box("A van takes the parcel to the depot.", "Where does the parcel go?", "🚚", "Van to the depot", exit="", when=""),
+            _box("A van takes the parcel to the depot.", "A van takes it away.",
+                 "Where does the parcel go?", "🚚", "Van to the depot", exit="", when=""),
         ],
     ),
     "loop": _example(
@@ -91,10 +102,14 @@ EXAMPLES = {
         "and rivers carry the water back to the sea.</passage>",
         title="Where rain comes from",
         boxes=[
-            _box("The sun turns sea water into vapour.", "What does the sun do?", "☀️", "Sun lifts water"),
-            _box("The vapour cools into clouds high up.", "What does the vapour become?", "☁️", "Clouds form"),
-            _box("The clouds rain on the hills.", "Where does the water fall?", "🌧️", "Rain on hills"),
-            _box("Rivers carry the water back to the sea.", "How does the water get back?", "🏞️", "Rivers run back"),
+            _box("The sun turns sea water into vapour.", "The sun lifts water from the sea.",
+                 "What does the sun do?", "☀️", "Sun lifts water"),
+            _box("The vapour cools into clouds high up.", "It turns into clouds.",
+                 "What does the vapour become?", "☁️", "Clouds form"),
+            _box("The clouds rain on the hills.", "It rains on the hills.",
+                 "Where does the water fall?", "🌧️", "Rain on hills"),
+            _box("Rivers carry the water back to the sea.", "Rivers take it back to the sea.",
+                 "How does the water get back?", "🏞️", "Rivers run back"),
         ],
     ),
     "parts": _example(
@@ -103,10 +118,13 @@ EXAMPLES = {
         title="What's in a bicycle",
         whole="Bicycle",
         boxes=[
-            _box("The frame holds the bicycle together.", "What holds it together?", "🚲", "Frame holds it"),
-            _box("The chain carries your push to the back wheel.", "How does your push get to the wheel?", "⛓️",
+            _box("The frame holds the bicycle together.", "The frame holds it all together.",
+                 "What holds it together?", "🚲", "Frame holds it"),
+            _box("The chain carries your push to the back wheel.", "The chain turns the back wheel.",
+                 "How does your push get to the wheel?", "⛓️",
                  "Chain moves the wheel"),
-            _box("The brakes grip the rims to stop the wheels.", "How does it stop?", "🛑", "Brakes grip the rims"),
+            _box("The brakes grip the rims to stop the wheels.", "The brakes stop the wheels.",
+                 "How does it stop?", "🛑", "Brakes grip the rims"),
         ],
     ),
     "versus": _example(
@@ -116,11 +134,14 @@ EXAMPLES = {
         a="Frogs",
         b="Toads",
         boxes=[
-            _box("Frogs have damp skin, while toads have dry, bumpy skin.", "How is their skin different?", "🐸", "Skin",
+            _box("Frogs have damp skin, while toads have dry, bumpy skin.", "Toads have drier skin than frogs.",
+                 "How is their skin different?", "🐸", "Skin",
                  left="Damp and smooth", right="Dry and bumpy"),
-            _box("Frogs leap about, while toads mostly walk.", "How do they get around?", "🦵", "Moving",
+            _box("Frogs leap about, while toads mostly walk.", "Frogs jump but toads walk.",
+                 "How do they get around?", "🦵", "Moving",
                  left="Leap", right="Walk"),
-            _box("Frogs lay eggs in clumps, toads lay them in strings.", "How do their eggs differ?", "🥚",
+            _box("Frogs lay eggs in clumps, toads lay them in strings.", "Their eggs look different.",
+                 "How do their eggs differ?", "🥚",
                  "Eggs",
                  left="In clumps", right="In long strings"),
         ],
@@ -129,9 +150,12 @@ EXAMPLES = {
         "<passage>We asked the village about fruit. Mango won with 40 votes, banana got 25 and guava only 10.</passage>",
         title="The village fruit vote",
         boxes=[
-            _box("Mango won with 40 votes.", "Which fruit won?", "🥭", "Mango", value="40", unit="votes"),
-            _box("Banana came second with 25 votes.", "Which fruit came second?", "🍌", "Banana", value="25", unit="votes"),
-            _box("Guava came last with 10 votes.", "Which fruit came last?", "🍐", "Guava", value="10", unit="votes"),
+            _box("Mango won with 40 votes.", "Most people picked mango.",
+                 "Which fruit won?", "🥭", "Mango", value="40", unit="votes"),
+            _box("Banana came second with 25 votes.", "Banana was the second favourite.",
+                 "Which fruit came second?", "🍌", "Banana", value="25", unit="votes"),
+            _box("Guava came last with 10 votes.", "Hardly anyone picked guava.",
+                 "Which fruit came last?", "🍐", "Guava", value="10", unit="votes"),
         ],
     ),
 }  # fmt: skip
@@ -145,7 +169,10 @@ def pick(sure: dict[str, float]) -> str:
     return best if sure.get(best, 0) >= SURE_KIND else ""
 
 
-_AGAIN = re.compile(r"\b(again|repeats?|starts? over|goes back|go back|back to the (start|beginning|first|top))\b")
+_AGAIN = re.compile(
+    r"\b(again|repeats?|forever|for ever|endlessly|next task|next one|starts? over|goes back|go back"
+    r"|back to the (start|beginning|first|top))\b"
+)
 
 
 def _numbers(passage: str) -> set[float]:
@@ -203,6 +230,8 @@ def part(node: dict, item: dict, scene: dict, chart: dict) -> Part:
     if chart["type"] == "versus":
         both = f"{chart['a']}: {node['left']}. {chart['b']}: {node['right']}"
         asked = f"{node['label']}: how do {chart['a']} and {chart['b']} differ?"
-        return Part(both, {**scene, "cap": both if len(both) < 46 else node["label"], "node": node}, asked, gist=text)
+        shown = {**scene, "cap": both if len(both) < 46 else node["label"], "node": node}
+        return Part(both, shown, asked, gist=_text(item.get("gist"), 100) or text)
     words = text if len(text) < 46 else node["label"]
-    return Part(text, {**scene, "cap": words, "node": node}, _text(item.get("ask"), 160) or "What goes here?")
+    return Part(text, {**scene, "cap": words, "node": node}, _text(item.get("ask"), 160) or "What goes here?",
+                gist=_text(item.get("gist"), 100))  # fmt: skip
