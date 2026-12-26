@@ -24,6 +24,33 @@ def test_from_html_reads_the_article():
     assert from_html(html) == ("Rain", "It rained all day in the hills.")
 
 
+STORY = "The king walked into the dark forest and he did not say a single word to the ghost on his back. "
+
+
+def test_from_html_reads_old_pages_with_no_paragraph_tags():
+    menu = '<td><a href="/">Home</a> <a href="/a">All of my other essays are in this list, so have a look at them</a></td>'
+    html = f"<title>Old</title><table><tr>{menu}<td><font>{STORY}<br><br>{STORY}</font></td></tr></table>"
+    assert from_html(html) == ("Old", (STORY + STORY).strip())
+
+
+def test_from_html_keeps_paragraphs_that_are_never_closed():
+    assert from_html(f"<h1>Open</h1><p>{STORY}<p>{STORY}<div>Short</div>") == ("Open", (STORY + STORY).strip())
+
+
+def test_from_html_prefers_the_article_to_the_notices_around_it():
+    notice = "<p>We use cookies to make this site work better for you and for everyone.</p>"
+    html = f"<title>T</title>{notice}<article><h2>One</h2><p>{STORY * 4}</p></article>{notice}"
+    assert from_html(html) == ("T", (STORY * 4).strip())
+
+
+def test_footnote_marks_go():
+    assert from_html("<p>The king[1][22] carried the ghost all night long.</p>")[1] == "The king carried the ghost all night long."
+
+
+def test_from_html_reads_a_page_wrapped_in_a_form():
+    assert from_html(f"<title>T</title><form><p>{STORY * 2}</p></form>") == ("T", (STORY * 2).strip())
+
+
 def test_a_heading_becomes_the_title_and_page_numbers_go():
     page = "## The *Ten*-Minute Tea\n\nMeena sold tea.\n\n47"
     assert passage.heading(page) == "The Ten-Minute Tea"

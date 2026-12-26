@@ -36,6 +36,7 @@ let game = null; // The passage being read.
 let result = null; // The finished page.
 let recap = null; // Today's strip.
 let listener = null;
+let shared = ""; // A link or some text sent here from another app, waiting to be opened.
 const invited = new URLSearchParams(location.search).get("club") || "";
 
 /* ---------- talking to the server ---------- */
@@ -224,8 +225,28 @@ function cover() {
   $("#to-club", s).onclick = club;
   $("#to-shelf", s).onclick = shelf;
   if (book) $("#now", s).onclick = () => (told ? story(book) : shelf());
-  if (!me.met) ask(s);
+  if (shared) {
+    paste(s, begin, shared);
+    shared = "";
+  } else if (!me.met) ask(s);
 }
+
+/** Take what another app sent, from #link= or #text=. A hash never leaves the phone, so the server's logs don't see it. */
+function receive() {
+  const sent = new URLSearchParams(location.hash.slice(1));
+  const text = (sent.get("link") || sent.get("text") || "").trim();
+  if (!text) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  // Apps often send "The headline https://...", and it's the page they mean.
+  const link = text.match(/https?:\/\/\S+/)?.[0];
+  shared = link && text.replace(link, "").split(/\s+/).length < 40 ? link : text;
+  return true;
+}
+addEventListener("hashchange", () => {
+  if (!receive()) return;
+  if ($("#tell, #gap, #page, #today")) toast("Finish this one first. I'll open that next.");
+  else cover();
+});
 
 /** What are you reading? Asked on the first visit, and whenever there's a new book. */
 function ask(s) {
@@ -299,7 +320,7 @@ async function shrink(file) {
   }
 }
 
-function paste(s, begin) {
+function paste(s, begin, text = "") {
   $(".sheet", s)?.remove();
   s.insertAdjacentHTML(
     "beforeend",
@@ -309,7 +330,9 @@ function paste(s, begin) {
   );
   const sheet = $(".sheet", s);
   const box = $("textarea", sheet);
-  box.focus();
+  box.value = text;
+  if (text) $(".go", sheet).focus();
+  else box.focus();
   $("#close", sheet).onclick = () => sheet.remove();
   $(".go", sheet).onclick = (event) => {
     const text = box.value.trim();
@@ -829,5 +852,6 @@ try {
   toast(error.message);
 }
 if (!(me.language in hello.languages)) me.language = Object.keys(hello.languages)[0];
+receive();
 if (invited && !me.member) club();
 else cover();

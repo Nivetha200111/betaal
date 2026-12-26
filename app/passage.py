@@ -77,40 +77,92 @@ def pdf_pages(data: bytes) -> int:
 
 
 class _Article(HTMLParser):
-    SKIP = {"script", "style", "nav", "footer", "header", "aside", "form", "noscript", "svg", "button"}
+    """Collects an article's blocks of text, with or without paragraph tags."""
 
-    def __init__(self):
+    NEVER = {"script", "style", "noscript", "svg", "button", "template", "select", "textarea"}
+    AROUND = {"nav", "footer", "header", "aside", "form"}
+    HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
+    BLOCKS = {"p", "div", "section", "article", "main", "table", "tr", "td", "ul", "ol", "li", "dl", "dt", "dd"}
+    BLOCKS |= {"blockquote", "pre", "figure", "figcaption", "center", "hr", "body"} | HEADINGS
+
+    def __init__(self, skip: set[str]):
         super().__init__(convert_charrefs=True)
         self.title = ""
-        self.paragraphs: list[str] = []
-        self._skip = 0
-        self._tag = ""
-        self._text: list[str] = []
+        self.blocks: list[tuple[str, bool, str]] = []  # Its tag, whether it's inside the article, and its text.
+        self._skip, self._skipped, self._inside, self._linked, self._breaks = skip, 0, 0, 0, 0
+        self._tag, self._text, self._link_letters = "", [], 0
+
+    def _flush(self, tag: str = "") -> None:
+        text = re.sub(r"\s+", " ", "".join(self._text)).strip()
+        if self._tag in ("title", "h1"):
+            self.title = self.title or text
+        elif self._tag not in self.HEADINGS and len(text.split()) >= (6 if self._tag == "p" else 12):
+            # A block that is mostly links is a menu, not something to read.
+            if self._link_letters * 2 < len(text):
+                self.blocks.append((self._tag, self._inside > 0, text))
+        self._tag, self._text, self._link_letters, self._breaks = tag, [], 0, 0
 
     def handle_starttag(self, tag, attrs):
-        if tag in self.SKIP:
-            self._skip += 1
-        elif tag in ("p", "title", "h1") and not self._skip:
-            self._tag, self._text = tag, []
+        if tag in self._skip:
+            self._skipped += 1
+        elif self._skipped:
+            return
+        elif tag in self.BLOCKS or tag == "title":
+            self._flush(tag)
+            self._inside += tag in ("article", "main")
+        elif tag == "br":
+            # Older pages end a paragraph with two line breaks.
+            self._breaks += 1
+            self._text.append(" ")
+            if self._breaks > 1:
+                self._flush(self._tag)
+        elif tag == "a":
+            self._linked += 1
 
     def handle_endtag(self, tag):
-        if tag in self.SKIP:
-            self._skip = max(0, self._skip - 1)
-        elif tag == self._tag:
-            text = re.sub(r"\s+", " ", "".join(self._text)).strip()
-            if tag == "p" and len(text.split()) >= 6:
-                self.paragraphs.append(text)
-            elif tag in ("title", "h1") and text and not self.title:
-                self.title = text
-            self._tag = ""
+        if tag in self._skip:
+            self._skipped = max(0, self._skipped - 1)
+        elif self._skipped:
+            return
+        elif tag in self.BLOCKS or tag == "title":
+            self._flush()
+            self._inside = max(0, self._inside - (tag in ("article", "main")))
+        elif tag == "a":
+            self._linked = max(0, self._linked - 1)
 
     def handle_data(self, data):
-        if self._tag and not self._skip:
-            self._text.append(data)
+        if self._skipped:
+            return
+        self._text.append(data)
+        if data.strip():
+            self._breaks = 0
+            self._link_letters += len(data) if self._linked else 0
+
+
+def _words(texts: list[str]) -> int:
+    return sum(len(text.split()) for text in texts)
+
+
+def _read(html: str, skip: set[str]) -> tuple[str, list[str]]:
+    article = _Article(skip)
+    article.feed(html)
+    article.close()
+    article._flush()
+    inside = [text for tag, within, text in article.blocks if tag == "p" and within]
+    paragraphs = [text for tag, _, text in article.blocks if tag == "p"]
+    everything = [text for _, _, text in article.blocks]
+    best = inside if _words(inside) >= 60 else paragraphs
+    # Most of the text sits outside paragraph tags, so what's in them is a notice or a caption.
+    if _words(best) < 60 or _words(everything) > 4 * _words(paragraphs):
+        best = everything
+    return article.title, best
 
 
 def from_html(html: str) -> tuple[str, str]:
     """The title and the running text of an article page."""
-    article = _Article()
-    article.feed(html)
-    return article.title[:120], " ".join(article.paragraphs)
+    title, texts = _read(html, _Article.NEVER | _Article.AROUND)
+    if _words(texts) < 25:
+        # Some sites wrap the whole page in a form, or never close their menu.
+        wider = _read(html, _Article.NEVER)
+        title, texts = wider if _words(wider[1]) >= 25 else (title, texts)
+    return title[:120], re.sub(r"\[\d+\]", "", " ".join(texts))  # Without footnote marks such as [12].
