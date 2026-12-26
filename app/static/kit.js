@@ -66,7 +66,7 @@ const PLACE={
 const wrap=(text,most)=>{const out=[];for(const word of String(text).split(/\s+/)){if(out.length&&(out.at(-1)+' '+word).length<=most)out[out.length-1]+=' '+word;else out.push(word)}return out.slice(0,3)};
 
 /** The narrator's box across the top of a panel, for ideas a picture can't say by itself. */
-const caption=(text,left,right,wide)=>{const room=right-left-28,words=String(text).trim().split(/\s+/).length;let most=wide?26:14,rows;do rows=wrap(text,most);while(rows.join(' ').split(' ').length<words&&most++<99);const long=Math.max(...rows.map(t=>t.length)),font=Math.min(wide?25:20,(room-20)/(long*.47)),tall=rows.length*font*1.08+13,span=Math.min(room,long*font*.5+26);
+const caption=(text,left,right,wide,low)=>{const room=right-left-28,words=String(text).trim().split(/\s+/).length;let most=low?60:wide?26:14,rows;do rows=wrap(text,most);while(rows.join(' ').split(' ').length<words&&most++<99);const long=Math.max(...rows.map(t=>t.length)),font=Math.min(low?22:wide?25:20,(room-20)/(long*.47)),tall=rows.length*font*1.08+13,span=Math.min(room,long*font*.5+26);
  return `<g transform="translate(${left+13} 13)"><rect x="4" y="4" width="${span}" height="${tall}" fill="${K}"/><rect width="${span}" height="${tall}" fill="#fdf0c4" stroke="${K}" stroke-width="4"/><g font-family="Bangers" font-size="${font}" letter-spacing=".4" fill="${K}">${rows.map((t,i)=>`<text x="10" y="${font*1.02+5+i*font*1.08}">${esc(t)}</text>`).join('')}</g></g>`};
 
 /** Draw any scene. Panels are 200 tall and 240 or 380 wide. */
@@ -83,7 +83,7 @@ export function scene(s,w=240,h=200,box=[0,w,w,0]){
  // A small panel has room for a bubble or a sound, not both on top of somebody's face.
  if(sound&&!s.cap&&(!lines||wide)){const alone=!who.length,free=lines?room-width-24:tr-tl-34,fit=Math.min(alone?74:46,free/(long(sound)*.5));if(fit>13)out+=sfx(sound,lines?tr-12-free/2:(tl+tr)/2,alone?h*.6:wide?66:46,fit,Y,-6)}
  if(lines)out+=bub(lines,tl+10,11,width,[spot[0]-size*.2,ground-size*.72],font);
- if(s.cap)out+=caption(s.cap,tl,tr,wide);
+ if(s.cap)out+=caption(s.cap,tl,tr,wide,h<160);
  return out;
 }
 const panel=(k,wide,box)=>k.art&&ART[k.art]?k.art==='c'&&!wide?`<g transform="translate(-128 0)">${ART.c(1)}</g>`:wide&&k.art!=='c'?`<g transform="translate(0 -46) scale(1.585)">${ART[k.art](1)}</g>`:ART[k.art]():scene(k,wide?380:240,200,box);
@@ -100,5 +100,7 @@ const LAYOUT={
 export function page(panels,fresh=[],at='width="100%"'){const n=++made;return `<svg class="page" viewBox="0 0 390 602" ${at} role="img" aria-label="${panels.filter(Boolean).length} of ${panels.length} panels drawn">${LAYOUT[panels.length].map((l,i)=>{const k=panels[i],pts=l.p.split(' ').map(q=>q.split(',').map(Number)),box=pts.map(q=>Math.max(0,Math.min(l.wide?380:240,(q[0]-l.at[0])/l.at[2]))),mx=pts.reduce((a,q)=>a+q[0],0)/4,my=pts.reduce((a,q)=>a+q[1],0)/4;return `<g class="${fresh.includes(i)?'slam':''}"><clipPath id="p${n}-${i}"><polygon points="${l.p}"/></clipPath><g clip-path="url(#p${n}-${i})">${k?`<g transform="translate(${l.at[0]} ${l.at[1]}) scale(${l.at[2]})">${panel(k,l.wide,box)}</g>`:`<rect width="390" height="602" fill="#fbf3dd"/><rect width="390" height="602" fill="url(#db)" opacity=".16"/><text x="${mx}" y="${my+30}" font-family="Bangers" font-size="86" text-anchor="middle" fill="none" stroke="#6fb0ae" stroke-width="4">?</text>`}</g><polygon points="${l.p}" fill="none" stroke="${K}" stroke-width="6" stroke-linejoin="round" filter="url(#ink)"/></g>`}).join('')}</svg>`}
 /** One panel on its own. A missing scene is a blank panel. */
 export function single(k,w=240,h=200){const n=++made;return `<svg viewBox="0 0 ${w} ${h}" width="100%" aria-hidden="true"><clipPath id="p${n}"><polygon points="6,12 ${w-4},5 ${w-9},${h-5} 10,${h-10}"/></clipPath><g clip-path="url(#p${n})">${k?`<g transform="scale(${w/240} ${w/240})">${panel(k)}</g>`:`<rect width="${w}" height="${h}" fill="#fbf3dd"/><rect width="${w}" height="${h}" fill="url(#db)" opacity=".16"/><text x="${w/2}" y="${h/2+34}" font-family="Bangers" font-size="96" text-anchor="middle" fill="none" stroke="#6fb0ae" stroke-width="4">?</text>`}</g><polygon points="6,12 ${w-4},5 ${w-9},${h-5} 10,${h-10}" fill="none" stroke="${K}" stroke-width="6" stroke-linejoin="round" filter="url(#ink)"/></svg>`}
+/** A wide, short panel. */
+export const banner=(k)=>{const n=++made;return `<clipPath id="p${n}"><polygon points="6,10 376,5 371,145 10,140"/></clipPath><g clip-path="url(#p${n})">${scene(k,380,150)}</g><polygon points="6,10 376,5 371,145 10,140" fill="none" stroke="${K}" stroke-width="6" stroke-linejoin="round" filter="url(#ink)"/>`};
 /** Where the first blank panel is, so the reader's voice can scribble in it. */
 export const blank=(panels)=>{const i=panels.findIndex(k=>!k);if(i<0)return null;const pts=LAYOUT[panels.length][i].p.split(' ').map(q=>q.split(',').map(Number)),xs=pts.map(q=>q[0]).sort((a,b)=>a-b),ys=pts.map(q=>q[1]).sort((a,b)=>a-b);return{i,x:xs[1]+16,y:ys[1]+14,w:xs[2]-xs[1]-32,h:ys[2]-ys[1]-28}};

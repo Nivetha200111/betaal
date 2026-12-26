@@ -66,6 +66,8 @@ class Game(Item):
     # Real suffering, medical advice, politics and religion: Betaal draws these straight, with no jokes.
     gentle: bool = False
     quarrel: Quarrel | None = None
+    # The blank diagram, when that suits the piece better than a comic. See charts.py.
+    chart: dict | None = None
     heard: list[str] = field(default_factory=list)
     explained: dict = field(default_factory=dict)
 
@@ -100,7 +102,8 @@ class Game(Item):
         ended = self.quarrel.ended if self.quarrel else ""
         if ended:
             panels.append(self.quarrel.scene)
-        return {"title": self.title, "panels": panels, "points": self.points, "said": self.telling, "ended": ended}
+        return {"title": self.title, "panels": panels, "points": self.points, "said": self.telling, "ended": ended,
+                "chart": self.chart}  # fmt: skip
 
 
 @dataclass

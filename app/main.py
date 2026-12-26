@@ -229,11 +229,16 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             if sum(len(line.split()) for line in lines) < 25:
                 raise HTTPException(422, "There isn't enough to read there. Try a longer passage.")
         budget.check()
-        ideas, gentle = await brain.kind(lines)
-        named, parts = await brain.parts(lines, ideas)
-        game = games.add(Game(title or named, lines, parts, trimmed, ideas, gentle))
+        ideas, gentle, kind = await brain.kind(lines)
+        if kind and (drawn := await brain.diagram(lines, kind)):
+            chart, parts = drawn
+            named = chart["title"]
+        else:
+            chart = None
+            named, parts = await brain.parts(lines, ideas)
+        game = games.add(Game(title or named, lines, parts, trimmed, ideas, gentle, chart=chart))
         shown = {"id": game.id, "title": game.title, "lines": lines, "trimmed": trimmed, "count": len(parts)}
-        return {**shown, "ideas": ideas, "argues": game.argues}
+        return {**shown, "ideas": ideas, "argues": game.argues, "chart": chart}
 
     async def explained(game: Game, line: int, how: str, language: str) -> dict:
         said = line_of(game, line)

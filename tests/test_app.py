@@ -1,4 +1,5 @@
 import io
+import json
 import wave
 
 import pytest
@@ -46,7 +47,7 @@ class LiveBrain(DemoBrain):
         self.read = []
 
     async def kind(self, lines):
-        return "The big idea" in lines[0], " war " in lines[0]
+        return "The big idea" in lines[0], " war " in lines[0], ""
 
     async def parts(self, lines, ideas=False):
         if lines == SAMPLE:
@@ -331,6 +332,70 @@ def test_stories_are_not_argued_with(demo):
     assert not game["ideas"] and demo.post(f"/api/passages/{game['id']}/argue").status_code == 404
 
 
+CACHE = "First the browser looks in its cache. If the page is there, it opens at once. If not, it asks the server."
+
+
+def boxes(*more):
+    named = [{"text": f"This is a full step {i}.", "ask": "?", "icon": "📦", "label": f"Step {i}"} for i in range(len(more))]
+    return [{**box, **extra} for box, extra in zip(named, more, strict=True)]
+
+
+class Drawer:
+    """Answers with one diagram, and says every fork's answer is yes."""
+
+    def __init__(self, **answer):
+        self.answer = json.dumps({"title": "T", **answer})
+
+    async def chat(self, system, user, schema, example):
+        return self.answer
+
+    async def decide(self, state, questions):
+        return {key: 0.9 if key.endswith("yes") else 0.1 for key in questions}
+
+
+async def test_a_flowchart_has_its_arrows_checked():
+    steps = boxes({}, {"label": "In the cache", "exit": "Open it", "when": "no"}, {"exit": "", "when": ""})
+    chart, parts = await Brain(Drawer(boxes=steps)).diagram([CACHE], "steps")
+    assert chart["kinds"] == ["step", "choice", "step"] and "Open it" not in str(chart)
+    assert parts[1].scene["node"] == {"label": "In the cache?", "icon": "📦", "exit": "Open it", "when": "yes"}
+
+
+async def test_a_bar_must_have_a_number_from_the_passage():
+    passage = ["Go had 1,200 fans, Rust had 450 and C had 12.5 on a bad day."]
+    good = boxes({"value": "1,200", "unit": "fans"}, {"value": "450", "unit": "fans"}, {"value": "12.5", "unit": "%"})
+    _, parts = await Brain(Drawer(boxes=good)).diagram(passage, "bars")
+    assert [part.scene["node"]["shown"] for part in parts] == ["1200 fans", "450 fans", "12.5%"]
+    assert await Brain(Drawer(boxes=[*good[:2], {**good[2], "value": "99"}])).diagram(passage, "bars") is None
+
+
+async def test_a_comparison_needs_two_names_and_both_sides():
+    rows = boxes(*[{"left": "Slow", "right": "Fast"}] * 3)
+    chart, parts = await Brain(Drawer(a="TCP", b="UDP", boxes=rows)).diagram([CACHE], "versus")
+    assert (chart["a"], chart["b"]) == ("TCP", "UDP") and parts[0].text == "TCP: Slow. UDP: Fast"
+    assert await Brain(Drawer(a="TCP", b="", boxes=rows)).diagram([CACHE], "versus") is None
+
+
+async def test_a_loop_does_not_repeat_its_first_step():
+    steps = boxes({}, {}, {}, {"text": "Then it goes back and takes the next one."})
+    chart, _ = await Brain(Drawer(boxes=steps)).diagram([CACHE], "loop")
+    assert len(chart["kinds"]) == 3
+
+
+def test_a_diagram_falls_back_to_a_comic(live, monkeypatch):
+    async def kind(lines):
+        return True, False, "steps"
+
+    async def diagram(lines, kind):
+        return None if "salt" in lines[0] else ({"type": kind, "title": "Tea", "kinds": ["step"] * 3}, sample_parts()[:3])
+
+    monkeypatch.setattr(live.brain, "kind", kind)
+    monkeypatch.setattr(live.brain, "diagram", diagram)
+    assert idea(live)["chart"] is None
+    game = idea(live, IDEA.replace("salt", "tea"))
+    assert game["title"] == "Tea" and game["chart"]["type"] == "steps"
+    assert live.post(f"/api/passages/{game['id']}/done").json()["chart"] == game["chart"]
+
+
 class Arguer:
     def __init__(self, sure):
         self.sure = sure
@@ -358,9 +423,9 @@ async def test_a_reason_wins_and_two_tries_without_one_is_a_draw():
 async def test_a_murder_mystery_is_still_a_story():
     class Unsure(Arguer):
         async def decide(self, state, questions):
-            return {"ideas": 0.1, "suffering": 0.55, "touchy": 0.0}
+            return {**dict.fromkeys(questions, 0.1), "suffering": 0.55}
 
-    assert await Brain(Unsure(0)).kind(["A body."]) == (False, False)
+    assert await Brain(Unsure(0)).kind(["A body."]) == (False, False, "")
 
 
 class Chatty:

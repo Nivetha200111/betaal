@@ -18,9 +18,10 @@ Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 2. **Tell.** Say what happened in your own words, in any mix of languages. Your voice scribbles in the blank panel, and each moment gets drawn when you pause.
 3. **Argue.** Skipped a bit? Betaal draws his own ridiculous version. Shout "No, Betaal!" and tell him what really happened, or just ask.
 4. **Win.** Essays, articles and other non-fiction are drawn as ideas instead of scenes. Then Betaal refuses to believe the writer: "Sleep helps? I've slept upside down for centuries and still forgot where I hung my teeth!" Give him one good reason, out loud, in any language, and he has to give in. How it ended becomes the last panel. He doesn't joke about real tragedies, medical advice, politics or religion.
-5. **Pick it back up.** Every book on your shelf has its own comic, with the story so far in your own words.
-6. **One minute a day.** Say what you read today and get a three-panel strip.
-7. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
+5. **See how it works.** Learning something technical? Pieces that explain things become diagrams instead: flowcharts with yes/no turns, loops, side-by-side comparisons, parts of a thing, and bar charts. Every box starts blank and fills in as you explain it out loud. A bar only gets drawn if its number is really in the text.
+6. **Pick it back up.** Every book on your shelf has its own comic, with the story so far in your own words.
+7. **One minute a day.** Say what you read today and get a three-panel strip.
+8. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
 
 There are no tests, scores to beat or streaks to lose.
 
@@ -29,13 +30,13 @@ There are no tests, scores to beat or streaks to lose.
 | Product | What it does here |
 |---|---|
 | **Document AI** | Reads the scanned page |
-| **Sarvam 105B** | Picks the moments or ideas worth drawing, explains lines, argues with you, invents Betaal's nonsense, and describes each panel |
+| **Sarvam 105B** | Picks the moments or ideas worth drawing, fills in the diagrams, explains lines, argues with you, invents Betaal's nonsense, and describes each panel |
 | **Saaras v4** | Hears the telling, in mixed languages |
-| **Sarvam Prism** | Tells a story from an idea, works out which parts you told, and decides if your reason beats Betaal |
+| **Sarvam Prism** | Tells a story from an idea, picks the kind of diagram, checks which way each yes/no arrow goes, works out which parts you told, and decides if your reason beats Betaal |
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |
 
-No image generator is involved. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks. Betaal himself is 3D smoke, rendered ahead of time into short see-through loops, because it is too heavy to draw live on a phone.
+No image generator is involved. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks. Diagrams are drawn the same way, by [`charts.js`](app/static/charts.js). Betaal himself is 3D smoke, rendered ahead of time into short see-through loops, because it is too heavy to draw live on a phone.
 
 ## Run it
 

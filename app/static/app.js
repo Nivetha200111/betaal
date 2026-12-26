@@ -1,4 +1,5 @@
 import { KING_DEFS, NIGHT_DEFS, betaal, king, wake } from "/static/cast.js";
+import { diagram, gapIn } from "/static/charts.js";
 import { DEFS, blank, esc, page, picture, sfx, single } from "/static/kit.js";
 import { Listener, hush, play, unlock } from "/static/audio.js";
 
@@ -6,6 +7,9 @@ const $ = (q, root = document) => root.querySelector(q);
 const $$ = (q, root = document) => [...root.querySelectorAll(q)];
 const app = $("#app");
 $("#defs").innerHTML = `<defs>${DEFS}${KING_DEFS}${NIGHT_DEFS}</defs>`;
+
+/** A finished or half-told page: a comic, or a diagram if that suits the piece better. */
+const sheet = (chart, panels, fresh, at) => (chart ? diagram(chart, panels, fresh, at) : page(panels, fresh, at));
 
 /* ---------- what this phone remembers ---------- */
 const saved = JSON.parse(localStorage.getItem("betaal") || localStorage.getItem("retold") || "{}");
@@ -313,7 +317,7 @@ function story(book) {
   const s = show(
     "story",
     `${bar(book.title, "Previously, in")}
-    <div class="grow scroll">${book.pages.map(({ panels, said }, i) => `<figure><div class="sheet-of">${page(panels)}</div><figcaption><b>Page ${i + 1}</b>“${esc(said)}”</figcaption></figure>`).join("") || `${hanging("look", "You haven't told me any of this one yet.")}`}</div>
+    <div class="grow scroll">${book.pages.map(({ panels, said, chart }, i) => `<figure><div class="sheet-of">${sheet(chart, panels)}</div><figcaption><b>Page ${i + 1}</b>“${esc(said)}”</figcaption></figure>`).join("") || `${hanging("look", "You haven't told me any of this one yet.")}`}</div>
     <button class="go">Read on</button>`,
   );
   $(".go", s).onclick = () => {
@@ -393,7 +397,7 @@ function read() {
     <div class="help">${hanging("look", "Tap any line you don't get. I'll explain it.")}
       <div class="tools"><button class="btn" id="hear">Hear it</button><button class="btn" id="why">But why?</button>
         <div class="lang"><button class="btn" id="mine"></button><label title="Change language">▼<select aria-label="Your language">${Object.entries(hello.languages).map(([code, name]) => `<option value="${code}" ${code === me.language ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label></div></div>
-      <button class="go">${game.ideas ? "Tell Betaal the idea" : "Tell Betaal what happened"}</button></div>`,
+      <button class="go">${game.chart ? "Tell Betaal how it works" : game.ideas ? "Tell Betaal the idea" : "Tell Betaal what happened"}</button></div>`,
   );
   const bubble = $(".bubble", s);
   const spans = $$(".text span", s);
@@ -457,19 +461,19 @@ function read() {
   $(".go", s).onclick = tell;
 }
 
-const over = () => (game.ideas ? "That's the idea" : "That's the story");
+const over = () => (game.chart ? "That's it" : game.ideas ? "That's the idea" : "That's the story");
 function tell() {
   const s = show(
     "tell",
     `<div class="stage grow"></div><div class="talk">${TREE}
-    <div class="pal"></div><div class="side"><div class="say"><div class="cap bubble" aria-live="polite">${game.ideas ? "So? What's the big idea?" : "So? What happened?"}</div></div><button class="btn"><i></i>Start talking</button><button class="link">Type instead</button></div></div>`,
+    <div class="pal"></div><div class="side"><div class="say"><div class="cap bubble" aria-live="polite">${game.chart ? "So? How does it work?" : game.ideas ? "So? What's the big idea?" : "So? What happened?"}</div></div><button class="btn"><i></i>Start talking</button><button class="link">Type instead</button></div></div>`,
   );
   const cap = $(".cap", s);
   const button = $(".btn", s);
   const face = (mood) => ($(".pal", s).innerHTML = betaal(mood));
   let pen = null;
   const draw = (fresh = []) => {
-    $(".stage", s).innerHTML = page(game.panels, fresh, 'preserveAspectRatio="xMidYMid meet"');
+    $(".stage", s).innerHTML = sheet(game.chart, game.panels, fresh, 'preserveAspectRatio="xMidYMid meet"');
     pen = null;
   };
   // The voice is the pen: it scribbles in the first blank panel, taller when louder.
@@ -477,7 +481,7 @@ function tell() {
     if (!s.isConnected) return (scribble = null);
     if (value < 0.08) return;
     if (!pen) {
-      const spot = blank(game.panels);
+      const spot = game.chart ? gapIn(game.chart, game.panels) : blank(game.panels);
       if (!spot) return;
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.id = "voice";
@@ -553,7 +557,7 @@ function tell() {
     event.currentTarget.remove();
     stopListening();
     button.textContent = "Say it";
-    cap.parentNode.outerHTML = '<textarea rows="3" aria-label="Tell the story" placeholder="' + (game.ideas ? "So the writer thinks..." : "So there was this wolf...") + '"></textarea>';
+    cap.parentNode.outerHTML = '<textarea rows="3" aria-label="Tell the story" placeholder="' + (game.chart ? "So first..." : game.ideas ? "So the writer thinks..." : "So there was this wolf...") + '"></textarea>';
     const box = $("textarea", s);
     box.focus();
     button.onclick = async () => {
@@ -723,7 +727,7 @@ async function done() {
   const now = me.now;
   const book = open(game.book);
   if (game.book === ARTICLES && now) me.now = now; // An article doesn't replace the book on the go.
-  book.pages = [...book.pages, { title: result.title, panels: result.panels, said: result.said.slice(0, 500) }].slice(-80);
+  book.pages = [...book.pages, { title: result.title, panels: result.panels, said: result.said.slice(0, 500), ...(result.chart && { chart: result.chart }) }].slice(-80);
   Object.assign(result, { id: game.id, book: book.title, page: book.pages.length });
   me.weeks = { [week()]: (me.weeks[week()] || 0) + 1 };
   keep();
@@ -734,12 +738,12 @@ function finished() {
   const s = show(
     "page",
     `<div class="pal">${betaal("glee")}</div>${bar(result.ended === "won" ? "You beat Betaal!" : "You made this!")}
-    <div class="sheet-wrap"><div class="comic slam">${page(result.panels)}</div></div>
+    <div class="sheet-wrap"><div class="comic slam">${sheet(result.chart, result.panels)}</div></div>
     <p class="note"><b>${esc(result.book)}, page ${result.page}</b>Stop any time. I'll keep your place.</p>
-    <div class="row"><button class="ghost" id="share">Share a panel</button><button class="ghost" id="send">Send to my club</button></div>
+    <div class="row"><button class="ghost" id="share">${result.chart ? "Share my diagram" : "Share a panel"}</button><button class="ghost" id="send">Send to my club</button></div>
     <button class="go">Keep reading</button>`,
   );
-  s.classList.toggle("captioned", result.panels.some((panel) => panel.cap)); // Keeps him off the words.
+  s.classList.toggle("captioned", Boolean(result.chart) || result.panels.some((panel) => panel.cap)); // Keeps him off the words.
   // Drawn ahead of time, because phones only allow sharing right after a tap.
   const ready = new Promise((ok) => setTimeout(ok, 700)).then(poster);
   ready.catch(() => {});
@@ -761,15 +765,22 @@ async function poster() {
       reader.readAsDataURL(blob);
     });
   }
+  // A diagram is the reader's own notes on how something works, so all of it can go.
+  if (result.chart) return ink(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 650" width="1170" height="1950"><style>@font-face{font-family:Bangers;src:url(${font})}</style><defs>${DEFS}</defs><rect width="390" height="650" fill="#f1e2bb"/>${diagram(result.chart, result.panels, [], 'width="390" height="602"')}<text x="16" y="634" font-family="Bangers" font-size="20" letter-spacing=".5" fill="#231a1c">I explained this out loud to a ghost.</text>${sfx("BETAAL", 336, 638, 30, "#cf4527", -3)}</svg>`, 1170, 1950);
   // Only the opening panel goes out. The full page stays with the reader, so nobody's book gets republished as a comic.
   const panel = single(result.panels[0]).replace(/^<svg[^>]*>|<\/svg>$/g, "");
   const title = result.book.length > 30 ? `${result.book.slice(0, 29).trim()}...` : result.book;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 470" width="1170" height="1410"><style>@font-face{font-family:Bangers;src:url(${font})}</style><defs>${DEFS}</defs><rect width="390" height="470" fill="#f1e2bb"/><rect x="12" y="12" width="366" height="54" fill="#eab13a" stroke="#231a1c" stroke-width="4"/><text x="195" y="48" font-family="Bangers" font-size="${Math.min(29, 640 / title.length)}" text-anchor="middle" letter-spacing=".5" fill="#231a1c">${esc(title)}</text><svg x="12" y="76" width="366" height="305" viewBox="0 0 240 200">${panel}</svg><g font-family="Bangers" fill="#231a1c" letter-spacing=".5"><text x="18" y="418" font-size="21">I'm reading this.</text><text x="18" y="444" font-size="21" fill="#a5301a">You should too!</text></g>${sfx("BETAAL", 306, 440, 42, "#cf4527", -3)}</svg>`;
+  return ink(svg, 1170, 1410);
+}
+
+/** A drawing as a picture file. */
+async function ink(svg, width, height) {
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await image.decode();
   const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [1170, 1410];
+  [canvas.width, canvas.height] = [width, height];
   canvas.getContext("2d").drawImage(image, 0, 0);
   return new Promise((ok) => canvas.toBlob(ok, "image/png"));
 }
