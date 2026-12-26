@@ -393,7 +393,7 @@ function read() {
     <div class="help">${hanging("look", "Tap any line you don't get. I'll explain it.")}
       <div class="tools"><button class="btn" id="hear">Hear it</button><button class="btn" id="why">But why?</button>
         <div class="lang"><button class="btn" id="mine"></button><label title="Change language">▼<select aria-label="Your language">${Object.entries(hello.languages).map(([code, name]) => `<option value="${code}" ${code === me.language ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label></div></div>
-      <button class="go">Tell Betaal what happened</button></div>`,
+      <button class="go">${game.ideas ? "Tell Betaal the idea" : "Tell Betaal what happened"}</button></div>`,
   );
   const bubble = $(".bubble", s);
   const spans = $$(".text span", s);
@@ -457,11 +457,12 @@ function read() {
   $(".go", s).onclick = tell;
 }
 
+const over = () => (game.ideas ? "That's the idea" : "That's the story");
 function tell() {
   const s = show(
     "tell",
     `<div class="stage grow"></div><div class="talk">${TREE}
-    <div class="pal"></div><div class="side"><div class="say"><div class="cap bubble" aria-live="polite">So? What happened?</div></div><button class="btn"><i></i>Start talking</button><button class="link">Type instead</button></div></div>`,
+    <div class="pal"></div><div class="side"><div class="say"><div class="cap bubble" aria-live="polite">${game.ideas ? "So? What's the big idea?" : "So? What happened?"}</div></div><button class="btn"><i></i>Start talking</button><button class="link">Type instead</button></div></div>`,
   );
   const cap = $(".cap", s);
   const button = $(".btn", s);
@@ -516,7 +517,7 @@ function tell() {
           setTimeout(() => s.isConnected && face("look"), 1600);
           if (game.panels.every(Boolean)) {
             stopListening();
-            button.textContent = "That's the story!";
+            button.textContent = `${over()}!`;
           }
         }
       } catch (error) {
@@ -533,8 +534,10 @@ function tell() {
         stopListening();
         await line;
         const { gaps } = await api(`passages/${game.id}/finish`);
+        // He thinks of his objection while the reader is busy with the skipped bits.
+        if (game.argues) game.quarrel = api(`passages/${game.id}/argue`).catch(() => null);
         if (gaps.length) gap(gaps);
-        else await done();
+        else await wrapUp();
       },
       waiting || listener ? "One second..." : "Drawing...",
     );
@@ -544,13 +547,13 @@ function tell() {
       await listen((clip) => send(clip));
       cap.textContent = hello.demo ? "Demo: I can't hear without a Sarvam key, so sample lines play as you talk." : "I'm listening...";
     });
-    if (listener) button.innerHTML = "<i></i>That's the story";
+    if (listener) button.innerHTML = `<i></i>${over()}`;
   };
   $(".link", s).onclick = (event) => {
     event.currentTarget.remove();
     stopListening();
     button.textContent = "Say it";
-    cap.parentNode.outerHTML = '<textarea rows="3" aria-label="Tell the story" placeholder="So there was this wolf..."></textarea>';
+    cap.parentNode.outerHTML = '<textarea rows="3" aria-label="Tell the story" placeholder="' + (game.ideas ? "So the writer thinks..." : "So there was this wolf...") + '"></textarea>';
     const box = $("textarea", s);
     box.focus();
     button.onclick = async () => {
@@ -559,9 +562,9 @@ function tell() {
       box.value = "";
       send(null, text);
       await busy(button, () => line, "...");
-      box.placeholder = "What else happened?";
-      if (s.isConnected) button.textContent = "That's the story";
-      box.oninput = () => (button.textContent = box.value.trim() ? "Say it" : "That's the story");
+      box.placeholder = game.ideas ? "What else?" : "What else happened?";
+      if (s.isConnected) button.textContent = over();
+      box.oninput = () => (button.textContent = box.value.trim() ? "Say it" : over());
     };
   };
 }
@@ -569,7 +572,7 @@ function tell() {
 /** A spoken line. Kept for this visit, so hearing it again is instant and costs nothing. */
 const clips = new Map();
 /** The page is read in the reader's voice. Everything else is Betaal talking. */
-const haunted = (ask) => "part" in ask || (ask.how || "read") !== "read";
+const haunted = (ask) => "part" in ask || "argue" in ask || (ask.how || "read") !== "read";
 async function spoken(ask) {
   const key = `${game.id} ${JSON.stringify(ask)}`;
   if (!clips.has(key)) clips.set(key, await api(`passages/${game.id}/say`, ask, { raw: true }));
@@ -577,13 +580,13 @@ async function spoken(ask) {
 }
 
 /** Betaal's version of a bit the reader skipped. They can put it right by voice or typing, or just be told. */
-function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
+function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No, Betaal!", quit = "Just tell me", again = "Try again", yes = "Fine, fine. That's what happened." }) {
   const s = show(
     "gap",
     `${HOME}<div class="hang">${TREE}<p class="box">${esc(top)}</p><div class="pal">${betaal(mood)}</div><div class="say"><div class="bubble" aria-live="polite">${esc(says)}</div></div></div>
     <div class="panel slam">${single(scene)}</div>
-    <div class="low"><button class="go red">No, Betaal!</button><div class="crown">${king()}</div></div>
-    <div class="alt"><button class="link" id="type">Type instead</button><button class="link" id="show">Just tell me</button></div>`,
+    <div class="low"><button class="go red">${go}</button><div class="crown">${king()}</div></div>
+    <div class="alt"><button class="link" id="type">Type instead</button><button class="link" id="show">${quit}</button></div>`,
   );
   const button = $(".go", s);
   const bubble = $(".bubble", s);
@@ -595,6 +598,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
     $(".crown", s).innerHTML = king();
     $(".hang .box", s)?.remove();
     bubble.textContent = words;
+    snug(bubble);
     $(".alt", s).style.visibility = "hidden";
     $(".sheet", s)?.remove();
     button.classList.remove("red");
@@ -605,9 +609,15 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
     button.textContent = "Hmm...";
     const heard = await answer(body);
     if (!s.isConnected) return;
-    if (heard.right) return settle(heard.scene, "Fine, fine. That's what happened.", "glee");
-    bubble.textContent = heard.said ? `Really? ${ask}` : "I didn't catch that. Again?";
-    button.textContent = "Try again";
+    if (heard.right) return settle(heard.scene, heard.line || yes, heard.mood || "glee");
+    if (heard.line) {
+      // He has said something new, so the typing box makes way for it.
+      $(".sheet", s)?.remove();
+      typing = false;
+    }
+    bubble.textContent = heard.said ? heard.line || `Really? ${ask}` : "I didn't catch that. Again?";
+    snug(bubble);
+    button.textContent = again;
   };
   const speak = async () => {
     // Not busy(): while it listens, the same button is the stop button.
@@ -619,7 +629,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
       if (s.isConnected) await check(said(clip ? await clip : null, ""));
     } catch (error) {
       toast(error.message);
-      button.textContent = "Try again";
+      button.textContent = again;
     }
     delete button.dataset.on;
   };
@@ -627,7 +637,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
   $("#type", s).onclick = () => {
     if (typing) return;
     typing = true;
-    bubble.textContent = ask;
+    if (go === "No, Betaal!") bubble.textContent = ask;
     s.insertAdjacentHTML(
       "beforeend",
       `<div class="sheet"><h2>${esc(ask)}</h2><input type="text" aria-label="Your answer" maxlength="300"><button class="go">Tell him</button></div>`,
@@ -642,7 +652,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next }) {
     busy(event.currentTarget, async () => {
       stopListening();
       const truth = await giveUp();
-      settle(truth.scene, truth.text, "look");
+      settle(truth.scene, truth.text || truth.line, truth.mood || "look");
     });
   return s;
 }
@@ -661,12 +671,51 @@ function gap(gaps) {
       return heard;
     },
     giveUp: () => api(`passages/${game.id}/reveal/${first.part}`),
-    next: () => (rest.length ? gap(rest) : done()),
+    next: () => (rest.length ? gap(rest) : wrapUp()),
+    yes: game.ideas ? "Fine, fine. That's what it says." : undefined,
   });
   if (hello.demo) return;
   spoken({ part: first.part })
     .then((clip) => s.isConnected && !s.dataset.heard && play(clip, true))
     .catch(() => {});
+}
+
+/** After the telling: an argument if the piece was about ideas, then the finished page. */
+async function wrapUp() {
+  const quarrel = await game.quarrel;
+  if (quarrel) argue(quarrel);
+  else await done();
+}
+
+/** Betaal won't believe the writer. The reader talks him round, or lets him win. */
+function argue(quarrel) {
+  const voice = (turn) => {
+    if (hello.demo) return;
+    spoken({ argue: turn })
+      .then((clip) => s.isConnected && !listener && play(clip, true))
+      .catch(() => {});
+  };
+  const face = { won: "glee", draw: "sly", lost: "shout" };
+  const heard = (now) => {
+    if (now.said !== "") voice(now.turn);
+    return { ...now, right: Boolean(now.ended), mood: face[now.ended] };
+  };
+  const s = question({
+    top: "Betaal disagrees!",
+    scene: quarrel.scene,
+    says: quarrel.line,
+    mood: "sly",
+    ask: "Why is he wrong?",
+    go: "Argue back",
+    again: "Argue back",
+    quit: "Good point",
+    answer: async (body) => heard(await api(`passages/${game.id}/answer`, body)),
+    giveUp: async () => heard(await api(`passages/${game.id}/concede`)),
+    next: done,
+  });
+  s.classList.add("argue");
+  snug($(".bubble", s));
+  voice(quarrel.turn);
 }
 
 async function done() {
@@ -684,12 +733,13 @@ async function done() {
 function finished() {
   const s = show(
     "page",
-    `<div class="pal">${betaal("glee")}</div>${bar("You made this!")}
+    `<div class="pal">${betaal("glee")}</div>${bar(result.ended === "won" ? "You beat Betaal!" : "You made this!")}
     <div class="sheet-wrap"><div class="comic slam">${page(result.panels)}</div></div>
     <p class="note"><b>${esc(result.book)}, page ${result.page}</b>Stop any time. I'll keep your place.</p>
     <div class="row"><button class="ghost" id="share">Share a panel</button><button class="ghost" id="send">Send to my club</button></div>
     <button class="go">Keep reading</button>`,
   );
+  s.classList.toggle("captioned", result.panels.some((panel) => panel.cap)); // Keeps him off the words.
   // Drawn ahead of time, because phones only allow sharing right after a tap.
   const ready = new Promise((ok) => setTimeout(ok, 700)).then(poster);
   ready.catch(() => {});

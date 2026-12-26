@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 PART_POINTS = 10
 FIX_POINTS = 5
 RECAP_POINTS = 10
+WIN_POINTS = 10
+DRAW_POINTS = 5
 SURE = 0.62
 
 
@@ -30,6 +32,21 @@ class Part:
 
 
 @dataclass
+class Quarrel:
+    """Betaal disagreeing with a piece of non-fiction, and the reader standing up for it."""
+
+    point: str  # What the writer says, and Betaal won't accept.
+    lines: list[str]  # What Betaal has said so far, oldest first.
+    tries: int = 0
+    ended: str = ""  # "won" or "draw" or "lost", from the reader's side.
+    scene: dict | None = None  # The last panel of the page: how it ended.
+
+    def end(self, how: str, line: str, scene: dict) -> None:
+        self.ended, self.scene = how, scene
+        self.lines.append(line)
+
+
+@dataclass
 class Item:
     """Something kept in memory for a while, by an id nobody can guess."""
 
@@ -44,6 +61,11 @@ class Game(Item):
     lines: list[str]
     parts: list[Part]
     trimmed: bool = False
+    # Non-fiction is told as ideas instead of events.
+    ideas: bool = False
+    # Real suffering, medical advice, politics and religion: Betaal draws these straight, with no jokes.
+    gentle: bool = False
+    quarrel: Quarrel | None = None
     heard: list[str] = field(default_factory=list)
     explained: dict = field(default_factory=dict)
 
@@ -64,11 +86,21 @@ class Game(Item):
 
     @property
     def points(self) -> int:
-        return sum(PART_POINTS * part.told + FIX_POINTS * part.fixed for part in self.parts)
+        ended = self.quarrel.ended if self.quarrel else ""
+        argued = {"won": WIN_POINTS, "draw": DRAW_POINTS}.get(ended, 0)
+        return argued + sum(PART_POINTS * part.told + FIX_POINTS * part.fixed for part in self.parts)
+
+    @property
+    def argues(self) -> bool:
+        return self.ideas and not self.gentle
 
     def result(self) -> dict:
         """The finished comic page. Betaal has filled in whatever the reader left out, so there are no gaps."""
-        return {"title": self.title, "panels": [part.scene for part in self.parts], "points": self.points, "said": self.telling}
+        panels = [part.scene for part in self.parts]
+        ended = self.quarrel.ended if self.quarrel else ""
+        if ended:
+            panels.append(self.quarrel.scene)
+        return {"title": self.title, "panels": panels, "points": self.points, "said": self.telling, "ended": ended}
 
 
 @dataclass

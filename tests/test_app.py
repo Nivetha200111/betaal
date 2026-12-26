@@ -9,7 +9,7 @@ from app import links
 from app.brain import SAMPLE, Brain, DemoBrain, sample_parts
 from app.budget import Budget, SpentError, visitor_from
 from app.clubs import Clubs
-from app.game import Part
+from app.game import Part, Quarrel
 from app.main import create_app
 from app.sarvam import SarvamError
 
@@ -45,10 +45,16 @@ class LiveBrain(DemoBrain):
         super().__init__(delay=0)
         self.read = []
 
-    async def parts(self, lines):
+    async def kind(self, lines):
+        return "The big idea" in lines[0], " war " in lines[0]
+
+    async def parts(self, lines, ideas=False):
         if lines == SAMPLE:
             return await super().parts(lines)
         return "Salt", sample_parts()[:3]
+
+    async def argue(self, game):
+        return Quarrel("Salt matters.", ["Salt? I haven't eaten in 900 years!"])
 
     async def read_page(self, name, data, mime, pages=1):
         self.read.append((name, mime))
@@ -269,6 +275,92 @@ def test_today_makes_a_strip_once_a_day(demo):
     assert demo.post("/api/club/pages", json={"id": second["id"]}, headers=member).status_code == 409
     assert demo.post("/api/today", files=[clip] * 5).status_code == 413
     assert demo.post("/api/today", data={"text": "wolf"}).status_code == 422
+
+
+IDEA = "The big idea here is that salt makes everything taste like more of itself. " * 4
+
+
+def idea(client, text=IDEA):
+    game = client.post("/api/passages", data={"text": text}).json()
+    tell(client, game, "Father Wolf woke up")
+    return game
+
+
+def test_ideas_end_in_an_argument(live, monkeypatch):
+    async def answer(quarrel, said):
+        quarrel.tries += 1
+        if "because" in said:
+            quarrel.end("won", "Fine. You win.", {"cap": "Salt wakes food up."})
+        else:
+            quarrel.lines.append("Give me a reason.")
+
+    monkeypatch.setattr(live.brain, "answer", answer)
+    game = idea(live)
+    assert game["ideas"] and game["argues"]
+    at = f"/api/passages/{game['id']}"
+    assert live.post(f"{at}/answer", data={"text": "hi"}).status_code == 404  # He hasn't said anything yet.
+    first = live.post(f"{at}/argue").json()
+    assert first["turn"] == 0 and not first["ended"] and live.post(f"{at}/argue").json() == first
+    assert live.post(f"{at}/say", json={"argue": 0}).text == f"en-IN|True|{first['line']}"
+    assert live.post(f"{at}/say", json={"argue": 1}).status_code == 404
+    assert tell(live, game, "", "answer")["turn"] == 0  # Silence isn't a try.
+    assert tell(live, game, "no", "answer")["line"] == "Give me a reason."
+    assert tell(live, game, "because it does", "answer")["ended"] == "won"
+    assert live.post(f"{at}/answer", data={"text": "again"}).status_code == 404
+    page = live.post(f"{at}/done").json()
+    assert len(page["panels"]) == game["count"] + 1 and page["ended"] == "won"
+    assert page["points"] == 20 and "because it does" in page["said"]
+
+
+def test_giving_in_to_betaal_earns_nothing(live):
+    game = idea(live)
+    live.post(f"/api/passages/{game['id']}/argue")
+    assert live.post(f"/api/passages/{game['id']}/concede").json()["ended"] == "lost"
+    assert live.post(f"/api/passages/{game['id']}/done").json()["points"] == 10
+
+
+def test_serious_things_get_no_jokes(live):
+    game = idea(live, IDEA.replace("salt", "war"))
+    assert not game["argues"]
+    assert live.post(f"/api/passages/{game['id']}/finish").json() == {"gaps": []}
+    assert live.post(f"/api/passages/{game['id']}/argue").status_code == 404
+
+
+def test_stories_are_not_argued_with(demo):
+    game = start(demo)
+    assert not game["ideas"] and demo.post(f"/api/passages/{game['id']}/argue").status_code == 404
+
+
+class Arguer:
+    def __init__(self, sure):
+        self.sure = sure
+
+    async def translate(self, text, source, target):
+        return text
+
+    async def decide(self, state, questions):
+        return dict.fromkeys(questions, self.sure)
+
+    async def chat(self, system, user, schema, example):
+        return '{"line": "Oh, all right then, have it your way.", "short": "Salt wakes food up.", "who": "🧂"}'
+
+
+async def test_a_reason_wins_and_two_tries_without_one_is_a_draw():
+    won, drawn = Quarrel("p", ["l"]), Quarrel("p", ["l"])
+    await Brain(Arguer(0.9)).answer(won, "it wakes the food up")
+    assert won.ended == "won" and won.scene["who"] == ["👻", "🧂"] and won.scene["cap"] == "Salt wakes food up."
+    await Brain(Arguer(0.1)).answer(drawn, "no")
+    assert not drawn.ended
+    await Brain(Arguer(0.1)).answer(drawn, "still no")
+    assert drawn.ended == "draw"
+
+
+async def test_a_murder_mystery_is_still_a_story():
+    class Unsure(Arguer):
+        async def decide(self, state, questions):
+            return {"ideas": 0.1, "suffering": 0.55, "touchy": 0.0}
+
+    assert await Brain(Unsure(0)).kind(["A body."]) == (False, False)
 
 
 class Chatty:

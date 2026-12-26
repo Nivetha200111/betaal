@@ -151,9 +151,15 @@ textarea { resize: none; }
 #gap .alt { display: flex; gap: 6px; }
 #gap .alt .link { padding-inline: 4px 8px; }
 
+/* Betaal disagrees: he has more to say, so he gets more of the page */
+#gap.argue .hang { flex: 1.5 1 240px; max-height: 330px; }
+#gap.argue .bubble { font: 600 18.5px/1.32 "Baloo Thambi 2", sans-serif; letter-spacing: 0; max-height: 236px; }
+#gap.argue .panel { flex: 1; }
+
 /* finished page */
 #page > .pal { position: absolute; z-index: 6; right: 2px; top: -8px; width: 118px; pointer-events: none; }
 #page .bar { padding-right: 104px; }
+@media (max-width: 899px) { #page.captioned > .pal { top: -22px; right: 6px; width: 78px; } #page.captioned .bar { padding-right: 74px; } }
 #page .sheet-wrap { flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
 #page .comic { width: min(100cqw, 100cqh * 390 / 602); aspect-ratio: 390 / 602; background: var(--note); border: 3px solid var(--ink); overflow: hidden; }
 #page .comic svg { width: 100%; height: 100%; }
@@ -244,6 +250,8 @@ textarea { resize: none; }
   #gap .hang { flex-basis: 150px; }
   #gap .say { margin-top: 56px; }
   #gap .bubble { font-size: 19px; padding-block: 10px 7px; }
+  #gap.argue .hang { max-height: 250px; }
+  #gap.argue .bubble { font-size: 16.5px; max-height: 178px; }
   .in > .hang { flex-basis: 180px; }
   .in > .hang .pal { width: 160px; }
   .minute .moon { top: 72px; width: 200px; height: 200px; margin-left: -100px; }
@@ -391,6 +399,13 @@ textarea { resize: none; }
   #today > .side .btn { height: 58px; font-size: 26px; }
   .in > .hang { flex-basis: 220px; }
   .in > .hang .pal { width: 220px; }
+}
+@media (min-width: 900px) and (min-height: 560px) {
+  #gap.argue .hang { max-height: none; }
+  #gap.argue .bubble { max-height: 100%; font-size: 23px; }
+}
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 760px) {
+  #gap.argue .bubble { font-size: 19px; }
 }
 /* With a mouse, things show that they can be pressed. */
 @media (hover: hover) and (pointer: fine) {

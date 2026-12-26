@@ -65,11 +65,15 @@ const PLACE={
 };
 const wrap=(text,most)=>{const out=[];for(const word of String(text).split(/\s+/)){if(out.length&&(out.at(-1)+' '+word).length<=most)out[out.length-1]+=' '+word;else out.push(word)}return out.slice(0,3)};
 
+/** The narrator's box across the top of a panel, for ideas a picture can't say by itself. */
+const caption=(text,left,right,wide)=>{const room=right-left-28,words=String(text).trim().split(/\s+/).length;let most=wide?26:14,rows;do rows=wrap(text,most);while(rows.join(' ').split(' ').length<words&&most++<99);const long=Math.max(...rows.map(t=>t.length)),font=Math.min(wide?25:20,(room-20)/(long*.47)),tall=rows.length*font*1.08+13,span=Math.min(room,long*font*.5+26);
+ return `<g transform="translate(${left+13} 13)"><rect x="4" y="4" width="${span}" height="${tall}" fill="${K}"/><rect width="${span}" height="${tall}" fill="#fdf0c4" stroke="${K}" stroke-width="4"/><g font-family="Bangers" font-size="${font}" letter-spacing=".4" fill="${K}">${rows.map((t,i)=>`<text x="10" y="${font*1.02+5+i*font*1.08}">${esc(t)}</text>`).join('')}</g></g>`};
+
 /** Draw any scene. Panels are 200 tall and 240 or 380 wide. */
 /** `box` is the part of the drawing a slanted panel really shows: its top left, top right, bottom right and bottom left. */
 export function scene(s,w=240,h=200,box=[0,w,w,0]){
- const [tl,tr,br,bl]=box,who=(s.who||[]).slice(0,2),lines=s.say?wrap(s.say,13).map(esc):null,sound=esc(s.sound||''),wide=w>300;
- const size=who.length>1?Math.min(wide?98:80,(br-bl)*.4):112,ground=h*.94,warm=!['night','sea','cave','rain','space','city'].includes(s.place)&&!(s.place==='burst'&&s.mood!=='happy');
+ const [tl,tr,br,bl]=box,who=(s.who||[]).slice(0,2),lines=s.say&&!s.cap?wrap(s.say,13).map(esc):null,sound=esc(s.sound||''),wide=w>300;
+ const size=(who.length>1?Math.min(wide?98:80,(br-bl)*.4):112)*(s.cap?.86:1),ground=h*.94,warm=!['night','sea','cave','rain','space','city'].includes(s.place)&&!(s.place==='burst'&&s.mood!=='happy');
  const long=t=>t.replace(/&#\d+;/g,'.').length,across=f=>bl+(br-bl)*f;
  let out=(PLACE[s.place]||PLACE.burst)(w,h,TINT[s.mood]||TINT.calm);
  const spot=who.length>1?[across(.27),across(.74)]:[across(.56)];
@@ -77,13 +81,14 @@ export function scene(s,w=240,h=200,box=[0,w,w,0]){
  if(s.mood==='angry'||s.mood==='tense')out+=line(`M8 ${h-60}l22-8M6 ${h-40}l26-4M${w-8} ${h-64}l-22-8M${w-6} ${h-44}l-26-4`);
  const room=tr-tl-20,font=lines?Math.min(18,(room-30)/(Math.max(...lines.map(long))*.52)):0,width=lines?Math.min(room,Math.max(...lines.map(long))*font*.52+32):0;
  // A small panel has room for a bubble or a sound, not both on top of somebody's face.
- if(sound&&(!lines||wide)){const alone=!who.length,free=lines?room-width-24:tr-tl-34,fit=Math.min(alone?74:46,free/(long(sound)*.5));if(fit>13)out+=sfx(sound,lines?tr-12-free/2:(tl+tr)/2,alone?h*.6:wide?66:46,fit,Y,-6)}
+ if(sound&&!s.cap&&(!lines||wide)){const alone=!who.length,free=lines?room-width-24:tr-tl-34,fit=Math.min(alone?74:46,free/(long(sound)*.5));if(fit>13)out+=sfx(sound,lines?tr-12-free/2:(tl+tr)/2,alone?h*.6:wide?66:46,fit,Y,-6)}
  if(lines)out+=bub(lines,tl+10,11,width,[spot[0]-size*.2,ground-size*.72],font);
+ if(s.cap)out+=caption(s.cap,tl,tr,wide);
  return out;
 }
 const panel=(k,wide,box)=>k.art&&ART[k.art]?k.art==='c'&&!wide?`<g transform="translate(-128 0)">${ART.c(1)}</g>`:wide&&k.art!=='c'?`<g transform="translate(0 -46) scale(1.585)">${ART[k.art](1)}</g>`:ART[k.art]():scene(k,wide?380:240,200,box);
 /** One scene as a picture, without its speech bubble. */
-export function picture(k,wide){const w=wide?380:240;return `<svg viewBox="0 ${wide?22:0} ${w} ${wide?156:200}" width="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${k.art?panel(k,wide):scene({...k,say:''},w)}</svg>`}
+export function picture(k,wide){const w=wide?380:240;return `<svg viewBox="0 ${wide?22:0} ${w} ${wide?156:200}" width="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${k.art?panel(k,wide):scene({...k,say:'',cap:''},w)}</svg>`}
 /* the page you make: a blank panel for each part, until you tell it */
 const ROW1=[{p:'12,12 224,12 200,194 12,194',at:[2,6,.96]},{p:'236,12 378,12 378,194 212,194',at:[192,6,.96]}];
 const LAYOUT={

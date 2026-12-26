@@ -7,10 +7,11 @@ import re
 from difflib import SequenceMatcher
 
 from . import scenes
-from .game import Game, Part
+from .game import SURE, Game, Part, Quarrel
 from .sarvam import ENGLISH, Sarvam, SarvamError
 
 MOST_PARTS = 5
+MOST_IDEAS = 4  # One panel fewer than a story, because the argument gets the last one.
 FEWEST_PARTS = 3
 MOST_SENTENCES = 8
 
@@ -28,6 +29,18 @@ dates or describing words. Name who and what, so it could not be mistaken for an
 "The railway changed the train times", never "The schedule changed" or "It changed".
 "ask": a short question whose answer is that sentence, without giving the answer away.
 "scene": a panel that shows it.
+{scenes.ASK} {_DATA}"""
+
+IDEAS = f"""Someone reading for pleasure is about to tell a friend about a piece of non-fiction,
+and the friend draws its ideas as a comic.
+Pick the points worth telling, in the passage's order and true to it: the writer's main idea, the best example or reason,
+the surprising bit, and what it means for the reader. Skip any the passage doesn't have.
+"title" is the name of the piece, at most 5 words. For each part give:
+"text": one point the writer makes, as a full plain English sentence of 6 to 12 words that makes sense on its own.
+"gist": the same point in 3 to 7 everyday words, as a full sentence, the way you would say it to a friend.
+It is printed on the panel, so never write "it" or "this" for the thing the point is about.
+"ask": a short question whose answer is that sentence, without giving the answer away.
+"scene": a panel that shows it with everyday things or people. Leave "say" empty.
 {scenes.ASK} {_DATA}"""
 
 EXPLAIN = f"""You are a clever, funny friend helping someone understand one line of what they are reading.
@@ -52,6 +65,45 @@ For each question write:
 Keep it harmless. Use only names from the story. Never mention real people, gods, religion, politics,
 nationality or anyone's looks.
 {scenes.ASK} {_DATA}"""
+
+TWIST = f"""You are Betaal, an ancient, smug, overconfident ghost explaining an article you only half read. You missed some
+points, so you make them up.
+You get the points you did hear, and a question about each one you missed, with a "guest" who has no business being there.
+For each question write:
+"part": its number.
+"line": what you claim the writer says, at most 12 words, starting with "So basically,". The guest is your absurd answer to
+that question.
+"scene": a panel that shows it.
+Keep it harmless. Never mention real people, gods, religion, politics, nationality or anyone's looks.
+{scenes.ASK} {_DATA}"""
+
+ARGUE = f"""You are Betaal, an ancient, smug, funny ghost who has hung upside down from a banyan tree for 900 years. In the old
+tale you ended every story with a riddle the king had to answer. A reader has just told you about something they read,
+and you refuse to believe the writer.
+"point": the writer's main point, as a plain sentence of at most 14 words.
+"line": what you say to the reader, at most 20 words in 1 or 2 short sentences. Disagree with that point, using your own
+silly ghost life as proof. Under the joke there is one clear doubt, which someone who read the passage could answer.
+Talk to the reader the way a cheeky old uncle would. Never insult them, never mention gods, religion, politics, nationality
+or anyone's looks, and never state a made-up fact about the real world. {_DATA}"""
+
+PRESS = f"""You are Betaal, an ancient, smug, funny ghost arguing with a reader about something they read.
+The reader agrees with the writer and you do not. They
+answered you, but gave no reason yet. In "line", stay unconvinced and ask one clear question about what the writer says,
+which they could answer with a reason or an example. At most 16 words, playful, never rude. Never give them the answer,
+and never mention which language they speak.
+{_DATA}"""
+
+YIELD = f"""You are Betaal, an ancient, smug, funny ghost who has just lost an argument to a reader, and hates it.
+"line": give in, grudgingly, showing you understood their reason. At most 18 words, to the reader, with a joke at your
+own expense.
+"short": the reader's reason as a full sentence of 3 to 7 everyday words. It is printed on the last panel, so it must make sense
+on its own and agree with the writer. They may mix languages. If the English is garbled, work out what they meant, and never
+mention which language they speak.
+"who": one single emoji for what their reason is about. {_DATA}"""
+
+# Said when nobody wins, so there is nothing to ask a model.
+DRAW = "We'll call it a draw. I'll be thinking about this for another 900 years."
+GLOAT = "Ha! 900 years up a tree, and still right about everything."
 
 # Who barges into Betaal's version. Picked here, so the joke is always wrong, varied and safe.
 GUESTS = {
@@ -79,10 +131,20 @@ def _shape(**fields) -> dict:
 
 
 PART_SHAPE = _shape(text=str, gist=str, ask=str, scene=scenes.SCHEMA)
+KIND = {
+    "ideas": "Is this mainly explaining facts or arguing for an idea, "
+    "rather than telling a story about what happened to someone?",
+    "suffering": "Is this about real people dying or being hurt, such as in a war, an attack, a disaster, abuse or suicide?",
+    "touchy": "Is this mainly medical advice, party politics, or about whether a religion is right?",
+}
+REASON = {"reason": "Does the reader's answer give a reason or an example, rather than only saying yes, no or you're wrong?"}
 SENTENCE = {"type": "string", "minLength": 20}  # The model likes to leave fields blank if it can.
 EXPLAIN_SHAPE = _shape(text=SENTENCE, word=str, means=str)
 WHY_SHAPE = _shape(text=SENTENCE)
 RETELL_SHAPE = _shape(lines=[_shape(part=int, line=str, scene=scenes.SCHEMA)])
+ARGUE_SHAPE = _shape(point=SENTENCE, line=SENTENCE)
+PRESS_SHAPE = _shape(line=SENTENCE)
+YIELD_SHAPE = _shape(line=SENTENCE, short=str, who=str)
 STRIP_SHAPE = _shape(strip=[_shape(caption=str, scene=scenes.SCHEMA)])
 
 
@@ -113,6 +175,60 @@ PARTS_EXAMPLE = _example(
          "scene": _scene("night", ["🐱", "👶"], "DRAG!", "Weeee!", "tense")},
     ],
 )  # fmt: skip
+_CACTUS = (
+    "Most people water a cactus far too often. Roots left in wet soil soon rot. In one greenhouse a cactus was forgotten "
+    "for a whole year, and it was the only one to flower. The kindest thing you can do for a cactus is to neglect it."
+)
+IDEAS_EXAMPLE = _example(
+    f"<passage>{_CACTUS}</passage>",
+    title="Forget Your Cactus",
+    parts=[
+        {"text": "Most people water their cactus far too often.", "gist": "We water cactuses too much.",
+         "ask": "What do most people get wrong?", "scene": _scene("room", ["🌵", "🚿"], "SPLOSH!", "", "tense")},
+        {"text": "The only cactus to flower was one forgotten for a year.", "gist": "The forgotten cactus flowered.",
+         "ask": "Which cactus did best?", "scene": _scene("day", ["🌵", "🌸"], "POP!", "", "happy")},
+        {"text": "The best way to care for a cactus is to neglect it.", "gist": "To help a cactus, ignore it.",
+         "ask": "So what should you do?", "scene": _scene("sunset", ["🌵", "🚶"], "", "", "calm")},
+    ],
+)  # fmt: skip
+TWIST_EXAMPLE = _example(
+    json.dumps({
+        "heard": ["Most people water their cactus far too often."],
+        "missed": [
+            {"part": 1, "question": "Which cactus did best?", "guest": "a walrus"},
+            {"part": 2, "question": "So what should you do?", "guest": "a trombone"},
+        ],
+    }),
+    lines=[
+        {"part": 1, "line": "So basically, the best cactus was secretly a walrus!",
+         "scene": _scene("sea", ["🦭", "🌵"], "HONK!", "I'm a plant!", "happy")},
+        {"part": 2, "line": "So basically, you should play your cactus a trombone!",
+         "scene": _scene("burst", ["🎺", "🌵"], "PARP!", "Encore!", "happy")},
+    ],
+)  # fmt: skip
+ARGUE_EXAMPLE = _example(
+    f"<passage>{_CACTUS}</passage>\n<telling>he says dont water it so much, just leave it</telling>",
+    point="The best way to care for a cactus is to neglect it.",
+    line="Neglect it? Everyone's neglected me for 900 years, and I haven't grown a single flower!",
+)
+PRESS_EXAMPLE = _example(
+    json.dumps({
+        "the writer says": "The best way to care for a cactus is to neglect it.",
+        "you said": "Neglect it? I haven't grown a single flower!",
+        "the reader said": "no, you're wrong",
+    }),
+    line="Wrong, am I? Then tell me what all that water does to the poor thing.",
+)
+YIELD_EXAMPLE = _example(
+    json.dumps({
+        "the writer says": "The best way to care for a cactus is to neglect it.",
+        "you said": "Neglect it? I haven't grown a single flower!",
+        "the reader said": "but the roots rot if the soil is wet all the time",
+    }),
+    line="Rotting roots? Ugh. Fine, put the watering can down. I'll go and shout at my tree instead.",
+    short="Wet roots rot.",
+    who="🌵",
+)
 EXPLAIN_EXAMPLE = _example(
     f"<passage>{_CAT}</passage>\n<line>The cat sat by the hearth, sulking.</line>\nWhat does that line mean?",
     text="The cat is in a mood, and it has picked the warmest spot in the house to be grumpy in.",
@@ -232,15 +348,27 @@ class Brain:
             if last or (good(answer) and not _parrots(system, answer)):
                 return answer
 
-    async def parts(self, lines: list[str]) -> tuple[str, list[Part]]:
+    async def kind(self, lines: list[str]) -> tuple[bool, bool]:
+        """Whether a passage is about ideas, and whether it is too serious to joke about."""
+        if lines == SAMPLE:
+            return False, False
+        try:
+            sure = await self._sarvam.decide(" ".join(lines), KIND)
+        except SarvamError:
+            return False, False  # A story is the safe guess: it still draws what the reader says.
+        ideas = sure["ideas"] >= 0.5
+        # A murder mystery can look like a real one, so a story needs to be surer before the jokes stop.
+        return ideas, max(sure["suffering"], sure["touchy"]) >= (0.5 if ideas else 0.8)
+
+    async def parts(self, lines: list[str], ideas: bool = False) -> tuple[str, list[Part]]:
         if lines == SAMPLE:
             return SAMPLE_TITLE, sample_parts()
-        count = max(FEWEST_PARTS, min(MOST_PARTS, len(lines)))
+        count = max(FEWEST_PARTS, min(MOST_IDEAS if ideas else MOST_PARTS, len(lines)))
         answer = await self._ask(
-            f"{PARTS}\nGive exactly {count} parts.",
+            f"{IDEAS if ideas else PARTS}\nGive exactly {count} parts.",
             f"<passage>{' '.join(lines)}</passage>",
             _shape(title=str, parts={"type": "array", "items": PART_SHAPE, "minItems": count, "maxItems": count}),
-            PARTS_EXAMPLE,
+            IDEAS_EXAMPLE if ideas else PARTS_EXAMPLE,
             lambda found: len(_drawn(found, "parts")) >= count,
         )
         found = [
@@ -255,6 +383,10 @@ class Brain:
         ][:MOST_PARTS]
         if len(found) < FEWEST_PARTS:
             raise SarvamError("think", "found too little to retell")
+        if ideas:
+            # An idea is hard to guess from a picture, so its panel says what it is.
+            for part in found:
+                part.scene = {**part.scene, "say": "", "cap": part.gist or part.text}
         return _text(answer.get("title"), 60) or "Untitled", found
 
     async def explain(self, line: str, passage: str) -> dict:
@@ -315,10 +447,10 @@ class Brain:
         }
         try:
             answer = await self._ask(
-                RETELL,
+                TWIST if game.ideas else RETELL,
                 json.dumps(story, ensure_ascii=False),
                 RETELL_SHAPE,
-                RETELL_EXAMPLE,
+                TWIST_EXAMPLE if game.ideas else RETELL_EXAMPLE,
                 lambda found: all(
                     any(item.get("part") == i and _hosts(guest, item) for item in _items(found, "lines"))
                     for i, guest in guests.items()
@@ -332,9 +464,46 @@ class Brain:
             line, scene = _text(item.get("line"), 90), scenes.clean(item.get("scene"))
             # A line without its guest might be true, so it is never used.
             if not _hosts(guest, item):
-                line, scene = f"And then {guest} showed up!", scenes.clean({"sound": "TA-DA!", "mood": "happy"})
+                line = f"So basically, it's all about {guest}!" if game.ideas else f"And then {guest} showed up!"
+                scene = scenes.clean({"sound": "TA-DA!", "mood": "happy"})
             others = [one for one in scene["who"] if one not in (GUESTS[guest], "💬", "😂")]
             game.parts[i].wrong = {"line": line, "scene": {**scene, "who": [GUESTS[guest], *others][:2]}}
+
+    async def argue(self, game: Game) -> Quarrel:
+        """Betaal refuses to believe the writer."""
+        asked = f"<passage>{' '.join(game.lines)[:5000]}</passage>\n<telling>{game.telling[:2000]}</telling>"
+        answer = await self._ask(
+            ARGUE, asked, ARGUE_SHAPE, ARGUE_EXAMPLE, lambda found: len(_text(found.get("line"), 200)) > 15
+        )
+        line = _text(answer.get("line"), 200)
+        if not line or _parrots(ARGUE, answer):
+            raise SarvamError("think", "nothing to argue about")
+        return Quarrel(_text(answer.get("point"), 160) or game.parts[0].text, [line])
+
+    async def answer(self, quarrel: Quarrel, said: str) -> None:
+        """Weigh the reader's answer. A real reason wins, in any language. Two tries without one is a draw."""
+        quarrel.tries += 1
+        try:
+            english = await self._sarvam.translate(said, "auto", ENGLISH) or said
+        except SarvamError:
+            english = said
+        talk = [f'Betaal does not believe that "{quarrel.point}" He said: "{quarrel.lines[-1]}" The reader answered: "{one}"'
+                for one in {said, english}]  # fmt: skip
+        found = await asyncio.gather(*(self._sarvam.decide(one, REASON) for one in talk))
+        sure = max(one["reason"] for one in found)
+        told = json.dumps(_talk(quarrel.point, quarrel.lines[-1], said, english), ensure_ascii=False)
+        if sure >= SURE:
+            answer = await self._ask(
+                YIELD, told, YIELD_SHAPE, YIELD_EXAMPLE, lambda found: 0 < len(_text(found.get("short"), 60)) < 46
+            )
+            drawn = scenes.clean({"place": "burst", "who": ["👻", answer.get("who")], "mood": "happy"})
+            quarrel.end("won", _text(answer.get("line"), 200) or "Fine. You win. This once.",
+                        {**drawn, "cap": _text(answer.get("short"), 60) or "The reader wins!"})  # fmt: skip
+        elif quarrel.tries > 1:
+            quarrel.end("draw", DRAW, ended("Nobody won. Yet.", "tense"))
+        else:
+            answer = await self._ask(PRESS, told, PRESS_SHAPE, PRESS_EXAMPLE)
+            quarrel.lines.append(_text(answer.get("line"), 200) or "Because why? Give me one good reason.")
 
     async def strip(self, said: str) -> list[dict]:
         answer = await self._ask(
@@ -352,6 +521,17 @@ class Brain:
         if not found:
             raise SarvamError("think", "no strip")
         return found
+
+
+def _talk(point: str, yours: str, theirs: str, english: str) -> dict:
+    """An argument so far, as the model sees it. A translation can miss the point, so it gets both."""
+    talk = {"the writer says": point, "you said": yours, "the reader said": theirs}
+    return talk if english == theirs else {**talk, "roughly, in English": english}
+
+
+def ended(caption: str, mood: str) -> dict:
+    """The last panel of an argument the reader didn't win."""
+    return {**scenes.clean({"place": "night", "who": ["👻"], "mood": mood}), "cap": caption}
 
 
 SAMPLE_TITLE = "The Jungle Book"
@@ -449,7 +629,10 @@ class DemoBrain(Brain):
     async def speak(self, text, language=ENGLISH, friend=False):
         raise SarvamError("key", "needs a Sarvam key")
 
-    async def parts(self, lines):
+    async def kind(self, lines):
+        return False, False
+
+    async def parts(self, lines, ideas=False):
         await self._wait()
         if lines != SAMPLE:
             raise SarvamError("key", "needs a Sarvam key")

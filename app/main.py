@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import links, passage
-from .brain import SAMPLE, Brain, DemoBrain
+from .brain import GLOAT, SAMPLE, Brain, DemoBrain, ended
 from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
 from .game import RECAP_POINTS, SURE, Game, Recap, Shelf
@@ -76,6 +76,7 @@ class ExplainAsk(BaseModel):
 class SayAsk(BaseModel):
     line: int | None = Field(None, ge=0)
     part: int | None = Field(None, ge=0)
+    argue: int | None = Field(None, ge=0)
     how: Literal["read", "simple", "why"] = "read"
     language: str = ENGLISH
 
@@ -228,9 +229,11 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             if sum(len(line.split()) for line in lines) < 25:
                 raise HTTPException(422, "There isn't enough to read there. Try a longer passage.")
         budget.check()
-        named, parts = await brain.parts(lines)
-        game = games.add(Game(title or named, lines, parts, trimmed))
-        return {"id": game.id, "title": game.title, "lines": lines, "trimmed": trimmed, "count": len(parts)}
+        ideas, gentle = await brain.kind(lines)
+        named, parts = await brain.parts(lines, ideas)
+        game = games.add(Game(title or named, lines, parts, trimmed, ideas, gentle))
+        shown = {"id": game.id, "title": game.title, "lines": lines, "trimmed": trimmed, "count": len(parts)}
+        return {**shown, "ideas": ideas, "argues": game.argues}
 
     async def explained(game: Game, line: int, how: str, language: str) -> dict:
         said = line_of(game, line)
@@ -260,6 +263,10 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             if not wrong:
                 raise HTTPException(404, "Nothing to say there")
             text, language, friend = wrong["line"], ENGLISH, True
+        elif ask.argue is not None:
+            if not game.quarrel or ask.argue >= len(game.quarrel.lines):
+                raise HTTPException(404, "Nothing to say there")
+            text, language, friend = game.quarrel.lines[ask.argue], ENGLISH, True
         elif ask.line is None:
             raise HTTPException(422, "Say which line")
         elif ask.how == "read":
@@ -286,8 +293,8 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         """Betaal draws what the reader skipped, wrongly."""
         game = game_of(game_id)
         if not any(part.told for part in game.parts):
-            raise HTTPException(409, "Tell me at least one thing that happened first.")
-        gaps = list(game.missing)[:MOST_GAPS]
+            raise HTTPException(409, "Tell me at least one thing first.")
+        gaps = [] if game.gentle else list(game.missing)[:MOST_GAPS]
         fresh = [i for i in gaps if game.parts[i].wrong is None]
         if fresh:
             budget.check()
@@ -316,6 +323,47 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         if part >= len(game.parts) or not game.parts[part].wrong:
             raise HTTPException(404, "Nothing to show there")
         return {"text": game.parts[part].text, "scene": game.parts[part].scene}
+
+    def quarrel_of(game: Game) -> dict:
+        """Where the argument stands. `turn` is the line Betaal said last."""
+        quarrel = game.quarrel
+        shown = {"line": quarrel.lines[-1], "turn": len(quarrel.lines) - 1, "ended": quarrel.ended}
+        return {**shown, "scene": quarrel.scene or game.parts[0].scene}
+
+    def arguing(game_id: str) -> Game:
+        game = game_of(game_id)
+        if not game.quarrel or game.quarrel.ended:
+            raise HTTPException(404, "That argument is over")
+        return game
+
+    @app.post("/api/passages/{game_id}/argue")
+    async def argue(game_id: str):
+        """Betaal doesn't believe a word of it."""
+        game = game_of(game_id)
+        if not game.argues or not game.lines:
+            raise HTTPException(404, "Nothing to argue about")
+        if not game.quarrel:
+            budget.check()
+            game.quarrel = await brain.argue(game)
+        return quarrel_of(game)
+
+    @app.post("/api/passages/{game_id}/answer")
+    async def answer(game_id: str, clip: Clip = None, text: Typed = ""):
+        game = arguing(game_id)
+        said = await heard(clip, text, "fix")
+        if said:
+            budget.check()
+            await brain.answer(game.quarrel, said)
+            if game.quarrel.ended == "won":
+                game.heard.append(said)
+        return {"said": said, **quarrel_of(game)}
+
+    @app.post("/api/passages/{game_id}/concede")
+    async def concede(game_id: str):
+        """The reader agrees with Betaal. He'll never let them forget it."""
+        game = arguing(game_id)
+        game.quarrel.end("lost", GLOAT, ended("Betaal wins this one.", "happy"))
+        return quarrel_of(game)
 
     @app.post("/api/passages/{game_id}/done")
     async def done(game_id: str):

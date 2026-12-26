@@ -2,7 +2,7 @@
 
 **Read a bit. Tell Betaal. Your book turns into a comic.**
 
-**Try it: https://betaal-production.up.railway.app** Best on a phone, with the sound on.
+**Try it: https://betaal-production.up.railway.app** Works on a phone or a computer. Best with the sound on.
 
 In the old Indian tale, a ghost called Betaal tells King Vikram stories, and the king must never speak. Here, Betaal gets *your* book wrong, and you have to speak up.
 
@@ -17,9 +17,10 @@ Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 1. **Read.** Scan a page of your book, paste a link to a blog or article, or drop in a PDF or text file. Lost? Tap any line to hear it, get it in plain words, ask "But why?", or get it in one of ten Indian languages.
 2. **Tell.** Say what happened in your own words, in any mix of languages. Your voice scribbles in the blank panel, and each moment gets drawn when you pause.
 3. **Argue.** Skipped a bit? Betaal draws his own ridiculous version. Shout "No, Betaal!" and tell him what really happened, or just ask.
-4. **Pick it back up.** Every book on your shelf has its own comic, with the story so far in your own words.
-5. **One minute a day.** Say what you read today and get a three-panel strip.
-6. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
+4. **Win.** Essays, articles and other non-fiction are drawn as ideas instead of scenes. Then Betaal refuses to believe the writer: "Sleep helps? I've slept upside down for centuries and still forgot where I hung my teeth!" Give him one good reason, out loud, in any language, and he has to give in. How it ended becomes the last panel. He doesn't joke about real tragedies, medical advice, politics or religion.
+5. **Pick it back up.** Every book on your shelf has its own comic, with the story so far in your own words.
+6. **One minute a day.** Say what you read today and get a three-panel strip.
+7. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
 
 There are no tests, scores to beat or streaks to lose.
 
@@ -28,9 +29,9 @@ There are no tests, scores to beat or streaks to lose.
 | Product | What it does here |
 |---|---|
 | **Document AI** | Reads the scanned page |
-| **Sarvam 105B** | Picks the moments worth drawing, explains lines, invents Betaal's nonsense, and describes each panel |
+| **Sarvam 105B** | Picks the moments or ideas worth drawing, explains lines, argues with you, invents Betaal's nonsense, and describes each panel |
 | **Saaras v4** | Hears the telling, in mixed languages |
-| **Sarvam Prism** | Works out which moments you told |
+| **Sarvam Prism** | Tells a story from an idea, works out which parts you told, and decides if your reason beats Betaal |
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |
 
