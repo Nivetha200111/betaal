@@ -584,3 +584,21 @@ async def test_a_telling_is_judged_in_english_too():
 async def test_private_links_are_refused(url):
     with pytest.raises(links.LinkError):
         await links.fetch(url)
+
+
+async def test_a_story_says_who_is_there_before_its_panels_are_drawn():
+    """Without this, someone the hero only hides from turns up beside them."""
+    part = '{"text": "The boy dodged his teacher.", "ask": "", "there": "a boy; no teacher", "scene": {"place": "city", "who": ["👦"]}}'
+    chatty = Chatty(*[f'{{"title": "T", "parts": [{part}, {part}, {part}]}}'] * 2)
+    asked = []
+    chat = chatty.chat
+
+    async def listen(system, user, schema, example):
+        asked.append(list(schema["properties"]["parts"]["items"]["properties"]))
+        return await chat(system, user, schema, example)
+
+    chatty.chat = listen
+    _, parts = await Brain(chatty).parts(["One.", "Two.", "Three."])
+    await Brain(chatty).parts(["One.", "Two.", "Three."], ideas=True)
+    assert asked[0].index("there") < asked[0].index("scene") and "there" not in asked[1]
+    assert parts[0].scene["who"] == ["👦"]

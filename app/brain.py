@@ -29,7 +29,10 @@ Keep only the main point, with no dates, amounts or describing words such as "ti
 dates or describing words. Name who and what, so it could not be mistaken for any other moment in the passage:
 "The railway changed the train times", never "The schedule changed" or "It changed".
 "ask": a short question whose answer is that sentence, without giving the answer away.
-"scene": a panel that shows it.
+"there": who you would see if you walked in at that moment, then who you would not see, because they are only avoided, missing,
+remembered, waited for or talked about: "the girl; not her uncle, she is hiding from him".
+"scene": a panel that shows it. Its "who" is only what you would see: both of them when two are doing something together,
+otherwise the one who is there and a thing beside them. Someone who is not there is never drawn.
 {scenes.ASK} {_DATA}"""
 
 IDEAS = f"""Someone reading for pleasure is about to tell a friend about a piece of non-fiction,
@@ -144,7 +147,8 @@ and add nothing.
 {scenes.ASK} {_DATA}"""
 
 
-PART_SHAPE = _shape(text=str, gist=str, ask=str, scene=scenes.SCHEMA)
+PART_SHAPE = _shape(text=str, gist=str, ask=str, there=str, scene=scenes.SCHEMA)
+IDEA_SHAPE = _shape(text=str, gist=str, ask=str, scene=scenes.SCHEMA)
 KIND = {
     "ideas": "Is this mainly explaining facts or arguing for an idea, "
     "rather than telling a story about what happened to someone?",
@@ -183,10 +187,13 @@ PARTS_EXAMPLE = _example(
     title="The Stolen Cushion",
     parts=[
         {"text": "The cat was sulking by the fireplace.", "gist": "The cat was sulking.", "ask": "What mood was the cat in?",
+         "there": "the cat; not the baby",
          "scene": _scene("room", ["🐱", "🔥"], "HMPH!", "", "angry")},
         {"text": "The baby had taken the cat's cushion.", "gist": "The baby took the cushion.", "ask": "What did the baby do?",
+         "there": "the baby; not the cat, it has not found out yet",
          "scene": _scene("day", ["👶"], "", "Mine now!", "happy")},
         {"text": "The cat pulled the cushion back at night.", "gist": "The cat took it back.", "ask": "How did it end?",
+         "there": "the cat and the baby",
          "scene": _scene("night", ["🐱", "👶"], "DRAG!", "Weeee!", "tense")},
     ],
 )  # fmt: skip
@@ -449,7 +456,10 @@ class Brain:
         answer = await self._ask(
             f"{IDEAS if ideas else PARTS}\nGive exactly {count} parts.",
             f"<passage>{' '.join(lines)}</passage>",
-            _shape(title=str, parts={"type": "array", "items": PART_SHAPE, "minItems": count, "maxItems": count}),
+            _shape(
+                title=str,
+                parts={"type": "array", "items": IDEA_SHAPE if ideas else PART_SHAPE, "minItems": count, "maxItems": count},
+            ),
             IDEAS_EXAMPLE if ideas else PARTS_EXAMPLE,
             lambda found: len(_drawn(found, "parts")) >= count,
         )
