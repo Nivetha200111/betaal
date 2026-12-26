@@ -735,6 +735,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No,
     };
     $(".link", sheet).onclick = () => shut(s);
   };
+  snug(bubble);
   $("#show", s).onclick = (event) =>
     busy(event.currentTarget, async () => {
       stopListening();
