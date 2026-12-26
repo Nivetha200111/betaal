@@ -27,12 +27,13 @@ Cover its beginning, middle and end.
 Keep only the main point, with no dates, amounts or describing words such as "tiny" or "secretly" unless they are the point.
 "gist": the same point the way a child would say it, as a sentence of 4 to 8 words. One single fact, with no numbers,
 dates or describing words. Name who and what, so it could not be mistaken for any other moment in the passage:
-"The railway changed the train times", never "The schedule changed" or "It changed".
+"The railway changed the train times", never "The schedule changed" or "It changed". It is printed on the panel.
 "ask": a short question whose answer is that sentence, without giving the answer away.
 "there": who you would see if you walked in at that moment, then who you would not see, because they are only avoided, missing,
 remembered, waited for or talked about: "the girl; not her uncle, she is hiding from him".
-"scene": a panel that shows it. Its "who" is only what you would see: both of them when two are doing something together,
-otherwise the one who is there and a thing beside them. Someone who is not there is never drawn.
+"scene": a panel that shows it. Its "who" is always two emoji you would see there: both of them when two are doing something
+together, otherwise the one who is there and the thing the "gist" is about, such as 🚪, 🌉 or 💰. Draw the same person with the
+same emoji every time. Someone who is not there is never drawn. Its "place" is where that moment happens, so indoors is "room".
 {scenes.ASK} {_DATA}"""
 
 IDEAS = f"""Someone reading for pleasure is about to tell a friend about a piece of non-fiction,
@@ -57,15 +58,17 @@ and never give away what happens later.
 WHY = f"""You are a clever, funny friend helping someone understand one line of what they are reading.
 They get what the line says, but not why it is there. Tell them the reason behind it, or what it hints at.
 Use plain, casual English, at most 2 short sentences. If the passage does not say, make clear it is your guess.
-Put your answer in "text". {_DATA}"""
+They have not read any further, so say only what the line tells us about the people at this moment. Never talk about what
+comes later, or say that it sets something up. Put your answer in "text". {_DATA}"""
 
 RETELL = f"""You are Betaal, an ancient, smug, overconfident ghost retelling a story you only half heard. You missed some
 moments, so you make them up.
 You get what you did hear, and a question about each moment you missed, with a "guest" who has no business being in the story.
 For each question write:
 "part": its number.
-"line": what you say happened, at most 9 words, starting with "And then". The guest does something absurd in this story's world.
-"scene": a panel that shows it.
+"line": what you say happened, at most 9 words, starting with "And then". Someone from the story and the guest do one silly
+thing together that is easy to picture: "And then the cat married a walrus!" Always name both of them.
+"scene": a panel that shows it, with both of them as its "who".
 Keep it harmless. Use only names from the story. Never mention real people, gods, religion, politics,
 nationality or anyone's looks.
 {scenes.ASK} {_DATA}"""
@@ -107,10 +110,10 @@ mention which language they speak.
 
 RIDDLE = f"""You are Betaal, an ancient, smug, funny ghost who has hung upside down from a banyan tree for 900 years. In the
 old tale you ended every story with a riddle, and the king had to answer. A reader has just told you a bit of a story.
-"riddle": your riddle about it, at most 24 easy, everyday words. One short sentence to set it up, then one question, with one
-question mark. The question asks the reader to judge the people in this bit: who was braver, who was more to blame, who was the
-bigger fool, or who was right. Name the two they must choose between. There is no correct answer, and two people who read the
-same page could disagree.
+"riddle": one question of 6 to 14 easy words that a ten-year-old gets the first time they hear it. Nothing before it, and
+one question mark. It asks the reader to judge someone in this bit: who was braver, who was the bigger fool, or was he right or
+wrong to do it. Name the two they must choose between. There is no correct answer, and two people who read the same page could
+disagree.
 Never ask what happened, because the reader has just told you. Use only what is in the passage, and be fair about what each of
 them really did. If you know the book, never hint at anything that comes later. Never mention gods, religion, politics,
 nationality or anyone's looks. {_DATA}"""
@@ -191,7 +194,7 @@ PARTS_EXAMPLE = _example(
          "scene": _scene("room", ["🐱", "🔥"], "HMPH!", "", "angry")},
         {"text": "The baby had taken the cat's cushion.", "gist": "The baby took the cushion.", "ask": "What did the baby do?",
          "there": "the baby; not the cat, it has not found out yet",
-         "scene": _scene("day", ["👶"], "", "Mine now!", "happy")},
+         "scene": _scene("room", ["👶", "🛋️"], "", "Mine now!", "happy")},
         {"text": "The cat pulled the cushion back at night.", "gist": "The cat took it back.", "ask": "How did it end?",
          "there": "the cat and the baby",
          "scene": _scene("night", ["🐱", "👶"], "DRAG!", "Weeee!", "tense")},
@@ -243,11 +246,11 @@ PRESS_EXAMPLE = _example(
 )
 RIDDLE_EXAMPLE = _example(
     f"<passage>{_CAT}</passage>\n<telling>the cat was angry because the baby took its cushion so it pulled it back</telling>",
-    riddle="The baby stole a cushion, and the cat stole it back with a baby on top. So who is the bigger thief?",
+    riddle="So who is the bigger thief, the baby or the cat?",
 )
 SOLVED_EXAMPLE = _example(
     json.dumps({
-        "your riddle": "The baby stole a cushion, and the cat stole it back with a baby on top. So who is the bigger thief?",
+        "your riddle": "So who is the bigger thief, the baby or the cat?",
         "the reader said": "baby dhaan, it started the whole thing",
     }),
     line="Blame whoever started it, eh? I'd have blamed the cushion. It just sat there!",
@@ -272,7 +275,7 @@ EXPLAIN_EXAMPLE = _example(
 )
 WHY_EXAMPLE = _example(
     f"<passage>{_CAT}</passage>\n<line>The cat sat by the hearth, sulking.</line>\nWhy does that line matter?",
-    text="It tells you someone has upset the cat before you find out who. So when it takes revenge later, you're on its side.",
+    text="It shows the cat feels hard done by, not just sleepy. My guess is we're meant to take its side.",
 )
 RETELL_EXAMPLE = _example(
     json.dumps({
@@ -336,6 +339,12 @@ def _spoken(answer: dict, key: str = "line", most: int = 240) -> str:
     return "" if NOTES.search(line) or len(re.findall(r"\w{2,}", line)) < 2 else line
 
 
+def _spoils(text: str, passage: str) -> bool:
+    """Whether an explanation talks about what comes later, or about something that isn't in the passage at all."""
+    ahead = r"\b(later|eventually|going to|foreshadow\w*|sets? (it |this |things )?up|murder\w*|cushion)\b"
+    return any(word[0] not in passage.lower() for word in re.findall(ahead, text.lower()))
+
+
 def _hosts(guest: str, item: dict) -> bool:
     return guest.split()[-1] in _text(item.get("line"), 90).lower()
 
@@ -350,7 +359,7 @@ def _echoes(example: tuple[str, str], answer: dict) -> bool:
 def _riddles(answer: dict) -> bool:
     """One question he can say in a breath, and nothing about gods."""
     riddle = _spoken(answer, "riddle")
-    tidy = riddle.endswith("?") and riddle.count("?") == 1 and len(riddle.split()) <= 32
+    tidy = riddle.endswith("?") and riddle.count("?") == 1 and len(riddle.split()) <= 20
     return tidy and not re.search(r"\bgod", riddle, re.I) and not _echoes(RIDDLE_EXAMPLE, answer)
 
 
@@ -475,10 +484,9 @@ class Brain:
         ][:MOST_PARTS]
         if len(found) < FEWEST_PARTS:
             raise SarvamError("think", "found too little to retell")
-        if ideas:
-            # An idea is hard to guess from a picture, so its panel says what it is.
-            for part in found:
-                part.scene = {**part.scene, "say": "", "cap": part.gist or part.text}
+        # A picture alone can be hard to guess, so every panel says what is happening in it.
+        for part in found:
+            part.scene = {**part.scene, "say": "", "cap": part.gist or part.text}
         return _text(answer.get("title"), 60) or "Untitled", found
 
     async def explain(self, line: str, passage: str) -> dict:
@@ -496,7 +504,8 @@ class Brain:
 
     async def reason(self, line: str, passage: str) -> dict:
         asked = f"<passage>{passage[:5000]}</passage>\n<line>{line}</line>\nWhy does that line matter?"
-        answer = await self._ask(WHY, asked, WHY_SHAPE, WHY_EXAMPLE)
+        calm = lambda found: not _spoils(_text(found.get("text"), 320), passage)  # noqa: E731
+        answer = await self._ask(WHY, asked, WHY_SHAPE, WHY_EXAMPLE, calm)
         text = _text(answer.get("text"), 320)
         if not text or _parrots(WHY, answer):
             raise SarvamError("think", "no reason")

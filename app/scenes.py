@@ -4,6 +4,7 @@ import re
 
 PLACES = ("burst", "day", "night", "sunset", "forest", "cave", "city", "room", "sea", "mountain", "rain", "space", "paper")
 MOODS = ("calm", "happy", "tense", "sad", "angry")
+FACES = {"👤": "🧑", "👥": "🧑"}  # A grey outline says nothing about who it is.
 
 ASK = f"""A scene is one comic panel, described as JSON:
 {{"place": one of {", ".join(PLACES)}, "who": [1 or 2 single emoji showing who or what this is about, never empty],
@@ -37,7 +38,7 @@ def clean(value) -> dict:
     """A scene that is safe to draw, whatever the model sent."""
     value = value if isinstance(value, dict) else {}
     listed = value.get("who")
-    who = [item for item in listed if _emoji(item)][:2] if isinstance(listed, list) else []
+    who = [FACES.get(item, item) for item in listed if _emoji(item)][:2] if isinstance(listed, list) else []
     sound = _words(value.get("sound"), 12).upper()
     return {
         "place": value.get("place") if value.get("place") in PLACES else "burst",

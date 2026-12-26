@@ -188,7 +188,7 @@ function show(id, html) {
 /** Shrinks long text until it fits its balloon. Tamil and Malayalam run longer than English. */
 function snug(box, again = true) {
   box.style.fontSize = "";
-  for (let size = parseFloat(getComputedStyle(box).fontSize); size > 13 && box.scrollHeight > box.clientHeight + 1; ) {
+  for (let size = parseFloat(getComputedStyle(box).fontSize); size > 11.5 && box.scrollHeight > box.clientHeight + 1; ) {
     box.style.fontSize = `${(size -= 1)}px`;
   }
   // A language's letters load the first time they are used, and change the size of the text.

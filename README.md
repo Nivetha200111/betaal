@@ -3,6 +3,7 @@
 **Read a bit. Tell Betaal. Your book turns into a comic.**
 
 **Try it: https://betaal-production.up.railway.app** Works on a phone or a computer. Best with the sound on.
+There is also [an early Android app](https://github.com/Nivetha200111/betaal/releases/tag/android-1.1.1).
 
 In the old Indian tale, a ghost called Betaal tells King Vikram stories, and the king must never speak. Here, Betaal gets *your* book wrong, and you have to speak up.
 

@@ -541,7 +541,8 @@ async def test_the_model_can_be_messy():
     good = '```json\n{"title": "Fish", "parts": [%s]}\n```' % ", ".join(part % what for what in ("fish", "cat", "dog"))
     title, parts = await Brain(Chatty("sorry, no", good)).parts(["Something else."])
     assert title == "Fish" and len(parts) == 3
-    assert parts[0].scene == {"place": "burst", "who": ["🐟"], "sound": "SPLASH!!", "say": "", "mood": "calm"}
+    drawn = {"place": "burst", "who": ["🐟"], "sound": "SPLASH!!", "say": "", "mood": "calm"}
+    assert parts[0].scene == {**drawn, "cap": "A fish fell."}  # Every panel says what is happening in it.
     with pytest.raises(SarvamError):
         await Brain(Chatty(*['{"parts": "none"}'] * 3)).parts(["Something else."])
 
@@ -560,6 +561,12 @@ async def test_an_answer_that_copies_its_instructions_is_asked_again():
     copied = '{"text": "Tell them the reason behind it, or what it hints at."}'
     said = await Brain(Chatty(copied, '{"text": "He wants their leftovers."}')).reason("A line.", "A line.")
     assert said["text"] == "He wants their leftovers."
+
+
+async def test_why_never_gives_away_the_rest_of_the_book():
+    spoiler = '{"text": "It hints at the murder he commits later."}'
+    said = await Brain(Chatty(spoiler, '{"text": "He owes her money, so he hides."}')).reason("He hid.", "He hid from her.")
+    assert said["text"] == "He owes her money, so he hides."
 
 
 class Judge:
