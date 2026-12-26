@@ -100,7 +100,7 @@ customElements.define("betaal-ghost", Ghost);
 export const betaal = (mood = "look") => `<betaal-ghost class="betaal" mood="${mood}"></betaal-ghost>`;
 /** Fetches the paintings early, so nobody pops in late. */
 export const wake = () => fetchEarly(HANG, LIDS, KING, "/static/betaal/carried.webp", "/static/betaal/loose.png");
-export const king = (mood) => `<img class="king${mood === "shout" ? " loud" : ""}" src="${KING}" width="434" height="640" alt="" draggable="false">`;
+export const king = (mood) => `<img class="king${mood === "shout" ? " loud" : ""}" src="${KING}" width="462" height="640" alt="" draggable="false">`;
 
 const K="#231a1c";
 export const KING_DEFS=`<pattern id="hat" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-48)"><rect width="1.9" height="5" fill="${K}"/></pattern><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="2.6"/></filter>`;
