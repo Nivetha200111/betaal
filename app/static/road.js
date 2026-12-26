@@ -1,5 +1,7 @@
 // The night road. In the old tale King Vikram carries Betaal from his tree to a yogi's fire, and hears a story on every trip.
 // Here the reader is the king: every page told is one more step.
+import { brush, calm } from "./ink.js";
+
 export const TALES = 25;
 
 /** The king walking with Betaal on his back: a painting, cut out so the country can slide past behind it. */
@@ -7,16 +9,11 @@ export const carrying = () => '<canvas class="duo" width="1040" height="995" ari
 
 /* The painting is bent a little on every frame. loose.png says how far each part may drift: the king is solid, Betaal is smoke.
    Behind him, more smoke peels off in the painting's own lines and print dots. */
-const FLOW = `precision highp float;
-varying vec2 at; uniform sampler2D art, loose; uniform float t;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-float cloud(vec2 p) { return .55 * noise(p) + .3 * noise(p * 2.1 + 7.) + .15 * noise(p * 4.3 + 3.); }
-vec4 paint(vec2 p) { vec2 q = vec2((p.x - 140.) / 900., p.y / 995.); return q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1. ? vec4(0) : texture2D(art, q); }
+const FLOW = `uniform sampler2D art0, art1;
+vec4 paint(vec2 p) { vec2 q = vec2((p.x - 140.) / 900., p.y / 995.); return q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1. ? vec4(0) : texture2D(art0, q); }
 void main() {
   vec2 p = at * vec2(1040, 995);
-  float w = texture2D(loose, at).r;
+  float w = texture2D(art1, at).r;
   vec2 bend = vec2(9. * sin(p.y / 74. - t * 2.1) + 5. * sin(p.y / 33. + p.x / 90. - t * 3.2),
                    21. * sin(p.x / 88. + t * 2.5) + 8. * sin(p.x / 37. + p.y / 120. + t * 4.1)) * w;
   bend += (vec2(cloud(p / 150. + vec2(t * .5, 0)), cloud(p / 150. + vec2(t * .5, 9))) - .5) * 58. * w * w;
@@ -30,54 +27,16 @@ void main() {
     thick = max(thick, (1. - smoothstep(0., wide, d)) * fade);
     line = max(line, smoothstep(2.6, .6, abs(d - wide * .82)) * fade * (.35 + .65 * noise(vec2(p.x / 45. + t * 1.4, k * 9.))));
   }
-  vec2 cell = fract(mat2(.707, -.707, .707, .707) * p / 7.) - .5;
-  float dots = smoothstep(.07, -.07, length(cell) - .66 * thick) * step(.03, thick);
-  float a = max(dots * .55, line * .75);
-  vec4 smoke = vec4(mix(vec3(.42, .64, .78), vec3(.76, .9, .97), line), 1) * a;
-  gl_FragColor = c + smoke * (1. - c.a);
+  gl_FragColor = c + smoke(p, thick, line) * (1. - c.a);
 }`;
-const load = async (src) => {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  return image;
-};
 /** Puts the painting on its canvas and sets Betaal drifting. Returns a function that draws him at any second. */
 export async function blow(canvas, play = true) {
-  const [art, loose] = await Promise.all([load("/static/betaal/carried.webp"), load("/static/betaal/loose.png")]);
-  const gl = canvas.getContext("webgl", { premultipliedAlpha: true, preserveDrawingBuffer: !play });
-  if (!gl) return canvas.getContext("2d").drawImage(art, 140, 0);
-  const program = gl.createProgram();
-  for (const [kind, code] of [[gl.VERTEX_SHADER, "attribute vec2 p; varying vec2 at; void main() { at = vec2(p.x, -p.y) * .5 + .5; gl_Position = vec4(p, 0, 1); }"], [gl.FRAGMENT_SHADER, FLOW]]) {
-    const shader = gl.createShader(kind);
-    gl.shaderSource(shader, code);
-    gl.compileShader(shader);
-    gl.attachShader(program, shader);
-  }
-  gl.linkProgram(program);
-  gl.useProgram(program);
-  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
-  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-  [art, loose].forEach((image, i) => {
-    gl.activeTexture(gl.TEXTURE0 + i);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    for (const [name, value] of [["MIN_FILTER", "LINEAR"], ["MAG_FILTER", "LINEAR"], ["WRAP_S", "CLAMP_TO_EDGE"], ["WRAP_T", "CLAMP_TO_EDGE"]]) gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${name}`], gl[value]);
-    gl.uniform1i(gl.getUniformLocation(program, i ? "loose" : "art"), i);
-  });
-  const clock = gl.getUniformLocation(program, "t");
-  const draw = (seconds) => {
-    gl.uniform1f(clock, seconds);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-  };
+  const draw = await brush(canvas, FLOW, ["/static/betaal/carried.webp", "/static/betaal/loose.png"], !play);
   draw(0);
-  if (!play || matchMedia("(prefers-reduced-motion: reduce)").matches) return draw;
+  if (!play || calm()) return draw;
   const start = performance.now();
   const next = (now) => {
-    if (!canvas.isConnected) return gl.getExtension("WEBGL_lose_context")?.loseContext();
+    if (!canvas.isConnected) return canvas.getContext("webgl")?.getExtension("WEBGL_lose_context")?.loseContext();
     draw(((now - start) / 1000) % 600);
     requestAnimationFrame(next);
   };
