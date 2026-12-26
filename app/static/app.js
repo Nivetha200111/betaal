@@ -271,16 +271,50 @@ addEventListener("hashchange", () => {
   else cover();
 });
 
+/* ---------- pop-ups ---------- */
+let opener = null; // What was pressed to open the pop-up, so the keyboard goes back to it.
+/** Opens a pop-up. Until it shuts, nothing behind it can be tapped or reached with Tab. */
+function popUp(s, html) {
+  shut(s);
+  opener = document.activeElement;
+  for (const behind of s.children) behind.inert = true;
+  s.insertAdjacentHTML("beforeend", html);
+  const sheet = $(".sheet", s);
+  sheet.setAttribute("role", "dialog");
+  sheet.setAttribute("aria-modal", "true");
+  sheet.dataset.at = performance.now();
+  return sheet;
+}
+function shut(s) {
+  const sheet = $(".sheet", s);
+  if (!sheet) return;
+  sheet.remove();
+  for (const behind of s.children) behind.inert = false;
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
+  opener = null;
+}
+// Every pop-up has a link that closes it. Escape and a tap outside press that link.
+addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !event.isComposing) $(".sheet .link")?.click();
+});
+let pressed = null;
+addEventListener("pointerdown", (event) => (pressed = event.target));
+addEventListener("click", (event) => {
+  const sheet = $(".sheet");
+  if (!sheet || event.timeStamp < Number(sheet.dataset.at) || sheet.contains(event.target) || sheet.contains(pressed)) return;
+  // A stray tap doesn't throw away what's been typed.
+  if ($$("input, textarea", sheet).some((box) => box.value.trim())) return;
+  $(".link", sheet)?.click();
+});
+
 /** What are you reading? Asked on the first visit, and whenever there's a new book. */
 function ask(s) {
-  $(".sheet", s)?.remove();
-  s.insertAdjacentHTML(
-    "beforeend",
-    `<form class="sheet" role="dialog" aria-label="What are you reading?"><h2>What are you reading?</h2><p>Tell me what happens as you go. I'll draw it, so you never lose your place.</p>
+  const sheet = popUp(
+    s,
+    `<form class="sheet" aria-label="What are you reading?"><h2>What are you reading?</h2><p>Tell me what happens as you go. I'll draw it, so you never lose your place.</p>
     <input type="text" maxlength="60" aria-label="The book's name" placeholder="A novel, a comic, anything" autocomplete="off">
     <button class="go">This one!</button><button class="link" type="button">${me.met ? "Never mind" : "Just looking"}</button></form>`,
   );
-  const sheet = $(".sheet", s);
   sheet.onsubmit = (event) => {
     event.preventDefault();
     const title = $("input", sheet).value.trim();
@@ -291,7 +325,7 @@ function ask(s) {
   $(".link", sheet).onclick = () => {
     me.met = true;
     keep();
-    sheet.remove();
+    shut(s);
   };
 }
 
@@ -343,9 +377,15 @@ async function shrink(file) {
   }
 }
 
+/** Pressing the button with nothing typed. */
+function nothing(box) {
+  toast("Type something first.");
+  box.focus();
+}
+
 function openText(button, box, begin) {
   const text = box.value.trim();
-  if (!text) return box.focus();
+  if (!text) return nothing(box);
   const link = !/\s/.test(text) && /\./.test(text);
   begin(button, form(link ? { url: text } : { text }), "Reading it...");
 }
@@ -370,22 +410,19 @@ addEventListener("drop", (event) => {
   const link = event.dataTransfer.getData("text/uri-list") || event.dataTransfer.getData("text");
   $("#cover")?.receive(event.dataTransfer.files, link);
 });
-addEventListener("keydown", (event) => event.key === "Escape" && $(".sheet .link")?.click());
 
 function paste(s, begin, text = "") {
-  $(".sheet", s)?.remove();
-  s.insertAdjacentHTML(
-    "beforeend",
-    `<div class="sheet" role="dialog" aria-label="Paste a link or a passage"><h2>What are you reading?</h2>
+  const sheet = popUp(
+    s,
+    `<div class="sheet" aria-label="Paste a link or a passage"><h2>What are you reading?</h2>
     <textarea rows="4" aria-label="A link, or the passage itself" placeholder="Paste a link, or the passage itself"></textarea>
     <button class="go">Read it with me</button><button class="link" id="close">Never mind</button></div>`,
   );
-  const sheet = $(".sheet", s);
   const box = $("textarea", sheet);
   box.value = text;
   if (text) $(".go", sheet).focus();
   else box.focus();
-  $("#close", sheet).onclick = () => sheet.remove();
+  $("#close", sheet).onclick = () => shut(s);
   $(".go", sheet).onclick = (event) => openText(event.currentTarget, box, begin);
 }
 
@@ -602,7 +639,6 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No,
   );
   const button = $(".go", s);
   const bubble = $(".bubble", s);
-  let typing = false;
   const settle = (picture, words, face) => {
     s.dataset.heard = "1";
     $(".panel", s).outerHTML = `<div class="panel slam">${single(picture)}</div>`;
@@ -612,9 +648,10 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No,
     bubble.textContent = words;
     snug(bubble);
     $(".alt", s).style.visibility = "hidden";
-    $(".sheet", s)?.remove();
+    shut(s);
     button.classList.remove("red");
     button.textContent = "Keep going";
+    button.focus({ preventScroll: true });
     button.onclick = () => busy(button, next, "Drawing...");
   };
   const check = async (body) => {
@@ -624,8 +661,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No,
     if (heard.right) return settle(heard.scene, heard.line || yes, heard.mood || "glee");
     if (heard.line) {
       // He has said something new, so the typing box makes way for it.
-      $(".sheet", s)?.remove();
-      typing = false;
+      shut(s);
     }
     bubble.textContent = heard.said ? heard.line || `Really? ${ask}` : "I didn't catch that. Again?";
     snug(bubble);
@@ -647,18 +683,21 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No,
   };
   button.onclick = speak;
   $("#type", s).onclick = () => {
-    if (typing) return;
-    typing = true;
     if (go === "No, Betaal!") bubble.textContent = ask;
-    s.insertAdjacentHTML(
-      "beforeend",
-      `<div class="sheet"><h2>${esc(ask)}</h2><input type="text" aria-label="Your answer" maxlength="300"><button class="go">Tell him</button></div>`,
+    const sheet = popUp(
+      s,
+      `<div class="sheet"><h2>${esc(ask)}</h2><input type="text" aria-label="Your answer" maxlength="300" autocomplete="off"><button class="go">Tell him</button><button class="link">Never mind</button></div>`,
     );
-    const box = $(".sheet input", s);
+    sheet.setAttribute("aria-label", ask);
+    const box = $("input", sheet);
+    const tell = $(".go", sheet);
     box.focus();
-    const submit = () => box.value.trim() && busy($(".sheet .go", s), () => check(said(null, box.value)), "Hmm...");
-    $(".sheet .go", s).onclick = submit;
-    box.onkeydown = (event) => event.key === "Enter" && submit();
+    tell.onclick = () => (box.value.trim() ? busy(tell, () => check(said(null, box.value)), "Hmm...") : nothing(box));
+    // Braces matter here: a key handler that returns false cancels the key, and nothing can be typed.
+    box.onkeydown = (event) => {
+      if (event.key === "Enter" && !event.isComposing) tell.click();
+    };
+    $(".link", sheet).onclick = () => shut(s);
   };
   $("#show", s).onclick = (event) =>
     busy(event.currentTarget, async () => {
