@@ -2,6 +2,8 @@
 
 **Read a bit. Tell Betaal. Your book turns into a comic.**
 
+**Try it: https://betaal-production.up.railway.app** Best on a phone, with the sound on.
+
 In the old Indian tale, a ghost called Betaal tells King Vikram stories, and the king must never speak. Here, Betaal gets *your* book wrong, and you have to speak up.
 
 You put a book down for two weeks, and when you pick it up again you can't remember who anyone is. Betaal keeps your place. After you read a few pages, you tell him what happened, out loud, and your voice draws the next page of that book's comic. Next time you open the book, the story so far is waiting: "Previously, in *The Jungle Book*..."
@@ -61,12 +63,13 @@ Run the tests with `uv run pytest`.
 
 ## Put it online
 
-The [`Dockerfile`](Dockerfile) runs anywhere that keeps one server running with a small disk. For [Railway](https://railway.com), which reads [`railway.json`](railway.json):
+The [`Dockerfile`](Dockerfile) runs anywhere that keeps one server running with a small disk. For [Railway](https://railway.com):
 
 1. Create a project from this GitHub repo.
 2. Add a volume mounted at `/data`.
 3. Set `SARVAM_API_KEY`, and `VISITOR_HEADER` to `X-Real-IP`.
 4. Pick the Singapore region, the closest to India, then generate a domain.
+5. Set the health check path to `/api/hello`, so a new version only goes live once it answers.
 
 Run one copy only, because the page someone is on lives in that server's memory. The day's limit resets at midnight in India.
 
