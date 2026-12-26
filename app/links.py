@@ -9,6 +9,8 @@ import httpx
 
 MAX_BYTES = 2_000_000
 MAX_HOPS = 3
+# Sites such as Wikipedia turn away apps that don't say who they are.
+WHO = "BetaalReader/0.1 (+https://betaal-production.up.railway.app)"
 
 
 class LinkError(Exception):
@@ -50,7 +52,7 @@ async def fetch(url: str) -> str:
                 async with http.stream(
                     "GET",
                     pinned,
-                    headers={"Host": host, "User-Agent": "BetaalReader/0.1"},
+                    headers={"Host": host, "User-Agent": WHO},
                     extensions={"sni_hostname": host},
                 ) as response:
                     if response.status_code in (301, 302, 303, 307, 308) and "location" in response.headers:
