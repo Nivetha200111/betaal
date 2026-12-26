@@ -249,3 +249,157 @@ textarea { resize: none; }
   .minute .moon { top: 72px; width: 200px; height: 200px; margin-left: -100px; }
   .minute .pal { width: 226px; margin-top: -12px; }
 }
+
+/* On a desktop the comic lies open: the picture on the left page, Betaal and the buttons on the right. */
+@media (min-width: 900px) and (min-height: 560px) {
+  body { background: radial-gradient(#0003 1.4px, #0000 1.8px) 0 0 / 9px 9px, radial-gradient(90% 90% at 50% 40%, #24595d, #14313a); }
+  #app { width: min(1240px, 100vw - 48px); max-width: none; height: min(100dvh - 40px, 860px); border-radius: 4px; box-shadow: 0 0 0 4px var(--ink), 9px 11px 0 4px #ead7a6, 9px 11px 0 8px var(--ink), 0 40px 90px #000a; }
+  .s { gap: 16px; padding: 24px 28px; background: linear-gradient(90deg, #0000 44%, #6b45202e 49.6%, #3a241a59 50%, #6b45202e 50.4%, #0000 56%), radial-gradient(120% 90% at 50% 45%, var(--paper) 55%, #d9bd84); }
+  .s::before { display: none; }
+  #cover, #read, #tell, #gap, #page { padding-left: calc(50% + 26px); }
+  #cover .art, #read .paper, #tell .stage, #gap .panel, #page .sheet-wrap { position: absolute; inset: 24px auto 24px 28px; width: calc(50% - 54px); }
+  .bar { min-height: 66px; }
+  .bar h1 { font-size: 32px; }
+  .home { width: 60px; }
+  .go { height: 70px; font-size: 32px; }
+  .btn, .ghost { min-height: 54px; font-size: 23px; }
+  .link { font-size: 18px; }
+  .bubble { padding: 18px 22px 14px; font-size: 21px; }
+  .sheet { inset: auto 34px 34px calc(50% + 32px); }
+
+  .mast { height: 118px; }
+  .no { width: 84px; font-size: 20px; }
+  .no b { font-size: 48px; }
+  #cover .pal { top: -6%; left: -5%; height: min(660px, 92%); }
+  #cover .king { right: -20px; height: 46%; }
+  #cover .say { top: 30%; right: 20px; width: 38%; }
+  #cover .bubble { padding: 26px 20px 21px; font-size: 27px; }
+  .box { top: 20px; right: 20px; padding: 11px 15px 8px; font-size: 24px; }
+  .box b { font-size: 27px; }
+  .box small { font-size: 16px; }
+  .coupon { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; padding: 14px 26px; font-size: 22px; }
+  .coupon p { flex: none; padding-top: 8px; }
+  .coupon p span { font-size: 19px; }
+  #box { flex: 0 1 190px; min-height: 60px; margin-top: 18px; font-size: 20px; }
+  #cover .coupon .go { margin: 18px 0 8px; }
+  #cover .links .link { font-size: 19px; }
+  #cover .links .link::before { width: 16px; height: 16px; margin-right: 9px; }
+  #cover .coupon .drop { padding-top: 12px; border: 0; font-size: 17px; white-space: normal; color: #6d4a35; }
+  #cover nav button { min-height: 60px; font-size: 25px; }
+
+  #read .bar h1 { font-size: 30px; }
+  #read .text { padding: 20px 28px 40px; font-size: 23px; line-height: 1.56; }
+  #read .help { flex: 1; min-height: 0; gap: 16px; }
+  #read .hang { flex: 1; height: auto; min-height: 0; }
+  #read .hang .pal, .talk .pal { width: 320px; margin: -44px -26px 0 -34px; }
+  #read .say { height: auto; align-self: stretch; margin: 34px 20px 24px 0; }
+  #read .bubble { padding: 18px 22px 14px; font-size: 21px; }
+  #read .bubble b { font-size: 22px; }
+
+  #tell .talk { flex: 1; min-height: 0; }
+  .talk .side { padding: 74px 22px 20px 4px; }
+  .talk .say { flex: 0 1 auto; max-height: 45%; --tail: 26px; }
+  .talk .side .btn { height: 70px; margin-top: 22px; font-size: 26px; }
+  .talk .side .link { margin-top: 10px; }
+  .talk textarea { flex: 0 1 200px; }
+
+  #gap > .home { top: 24px; left: calc(50% + 26px); width: 60px; height: 58px; }
+  #gap .hang { flex: 1; min-height: 0; max-height: none; }
+  #gap .hang .box { top: 18px; right: 18px; font-size: 22px; }
+  #gap .pal { width: 340px; margin: -10px -34px 0 -26px; }
+  #gap .say { --tail: 60px; margin-top: 96px; margin-right: 20px; }
+  #gap .bubble { max-height: 300px; font-size: 32px; }
+  #gap .low { height: 92px; }
+  #gap .low .go { margin-right: 190px; }
+  #gap .crown { right: 0; bottom: -70px; width: 200px; }
+
+  #page > .pal { top: 84px; right: 28px; width: calc(50% - 54px); height: calc(100% - 410px); display: grid; justify-items: center; overflow: hidden; background: radial-gradient(circle closest-side, #dfb859 97%, #0000 98%); }
+  #page > .pal .betaal, #page > .pal img { width: auto; height: 100%; min-height: 0; }
+  #page .bar { padding-right: 0; }
+  #page .note { margin-top: auto; font-size: 19px; }
+  .note b { font-size: 28px; }
+
+  /* The night sky, the shelf and the club run across both pages. */
+  .minute .moon { top: 50%; width: min(440px, 58vh); height: min(440px, 58vh); margin: calc(min(440px, 58vh) / -2 - 30px) 0 0 calc(min(440px, 58vh) / -2); }
+  .minute .pal { width: min(480px, 62vh); }
+  .minute .say { position: absolute; top: 34%; left: calc(50% + min(200px, 27vh)); width: auto; max-width: min(300px, 26%); margin: 0; text-align: left; }
+  .minute .say::after { left: -18px; top: 30px; rotate: none; }
+  .minute textarea { inset: auto calc(50% - 300px) 20px; }
+  #today > .side { width: 460px; align-self: center; }
+  #today > .side .btn { height: 70px; font-size: 30px; }
+  #today .strip { grid-template-columns: repeat(3, 1fr); gap: 20px; align-content: center; }
+  #today .cell p { font-size: 20px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 22px; }
+  .in { gap: 22px; }
+  .in > .hang { flex-basis: 300px; }
+  .in > .hang .pal { width: 300px; }
+  .in > .hang .say, #story .hang .say { flex: 0 1 420px; margin-top: 40px; }
+  #shelf > .go, #story > .go, #club > .go, #today > .go { width: 460px; align-self: center; }
+  .card b { font-size: 23px; }
+  .card small { font-size: 16px; }
+  .goal { font-size: 19px; }
+  #club .in:has(form) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; gap: 22px 52px; }
+  #club .in:has(form) .hang { grid-row: 1 / 3; }
+  #club form { align-content: start; gap: 16px; }
+  #club form p, #club .in > p { font-size: 19px; }
+  #story figure { display: grid; grid-template-columns: 1fr 1fr; gap: 52px; align-items: start; padding: 6px 0 34px; }
+  #story .sheet-of { justify-self: center; width: min(100%, 60vh); }
+  #story .hang { height: 420px; }
+  #story figcaption { padding: 24px 30px 0 0; font-size: 24px; line-height: 1.5; }
+  #story figcaption b { font-size: 32px; }
+}
+/* Narrower laptops: a smaller Betaal, so his words have room. */
+@media (min-width: 900px) and (max-width: 1220px) and (min-height: 560px) {
+  #read .hang .pal, .talk .pal { width: 236px; margin: -34px -22px 0 -30px; }
+  #gap .pal { width: 250px; }
+  #gap .bubble { font-size: 26px; }
+  .talk .side .btn { font-size: 21px; }
+  .minute .say { max-width: 25%; }
+}
+/* Shorter laptops: everything on the right page still fits without scrolling. */
+@media (min-width: 900px) and (min-height: 560px) and (max-height: 760px) {
+  #app { height: calc(100dvh - 28px); }
+  .s { gap: 12px; padding-block: 18px; }
+  #cover .art, #read .paper, #tell .stage, #gap .panel, #page .sheet-wrap { inset-block: 18px; }
+  #gap > .home { top: 18px; }
+  .bar { min-height: 56px; }
+  .go { height: 58px; font-size: 27px; }
+  .btn, .ghost { min-height: 48px; font-size: 21px; }
+  .mast { height: 84px; }
+  .no b { font-size: 36px; }
+  .coupon { padding: 12px 22px 6px; font-size: 18px; }
+  .coupon p { padding-top: 3px; }
+  .coupon p span { font-size: 16px; }
+  #box { flex-basis: 110px; min-height: 52px; margin-top: 10px; font-size: 18px; }
+  #cover .coupon .go { margin: 10px 0 2px; }
+  #cover .coupon .drop { padding-top: 0; font-size: 15px; }
+  #cover nav button { min-height: 50px; font-size: 22px; }
+  #cover .bubble { padding: 20px 16px 15px; font-size: 22px; }
+  .box { font-size: 20px; }
+  .box b { font-size: 23px; }
+  #read .text { font-size: 21px; }
+  #read .bubble { padding: 14px 18px 10px; font-size: 19px; }
+  .talk .side { padding-top: 40px; }
+  .talk .side .btn { height: 58px; }
+  #gap .hang { max-height: none; }
+  #gap .bubble { max-height: 200px; font-size: 26px; }
+  #page > .pal { top: 74px; height: calc(100% - 330px); }
+  .minute .moon { width: 46vh; height: 46vh; margin: -23vh 0 0 -23vh; }
+  .minute .pal { width: 37vh; margin-top: -6px; }
+  .minute .say { top: 12%; left: calc(50% + 21vh); }
+  .minute textarea { inset: auto calc(50% - 280px) 12px; }
+  #today > .side .btn { height: 58px; font-size: 26px; }
+  .in > .hang { flex-basis: 220px; }
+  .in > .hang .pal { width: 220px; }
+}
+/* With a mouse, things show that they can be pressed. */
+@media (hover: hover) and (pointer: fine) {
+  .scroll { scrollbar-width: thin; scrollbar-color: #231a1c66 #0000; }
+  .scroll::-webkit-scrollbar { display: block; width: 10px; }
+  .btn:hover, .ghost:hover, #cover .links .link:hover::before { background: var(--gold); }
+  .go:hover, .side .btn:hover { background: #dd5c36; }
+  #cover nav button:hover { background: #14535a; }
+  .card:hover { translate: 0 -3px; }
+  #read .text span:not(.on):hover { background: #f5cd6c66; }
+}
+#app.over::before { content: "Drop it! I'll read it."; position: absolute; z-index: 60; inset: 14px; display: grid; place-items: center; border: 5px dashed var(--ink); background: #eab13aee; font: 400 44px/1.1 Bangers, sans-serif; letter-spacing: 0.03em; color: var(--dry); }

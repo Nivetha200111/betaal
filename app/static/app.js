@@ -36,6 +36,7 @@ let game = null; // The passage being read.
 let result = null; // The finished page.
 let recap = null; // Today's strip.
 let listener = null;
+const DESK = matchMedia("(min-width: 900px) and (hover: hover) and (pointer: fine)"); // A computer, where people read articles more than paper.
 let shared = ""; // A link or some text sent here from another app, waiting to be opened.
 const invited = new URLSearchParams(location.search).get("club") || "";
 
@@ -181,6 +182,7 @@ function cover() {
   const book = reading();
   const told = book?.pages.length;
   const pages = me.weeks[week()] || 0;
+  const desk = DESK.matches && !hello.demo;
   const s = show(
     "cover",
     `<div class="mast"><div class="no">No.<b>${book ? me.books.reduce((sum, b) => sum + b.pages.length, 0) + 1 : 1}</b></div><svg class="name" viewBox="0 0 300 84" role="img" aria-label="Betaal"><g font-family="Bangers" text-anchor="middle" font-size="84" letter-spacing="4" aria-hidden="true"><text x="154" y="74" fill="#231a1c" stroke="#231a1c" stroke-width="12" stroke-linejoin="round">BETAAL</text><text x="149" y="70" fill="#cf4527" stroke="#f6ead0" stroke-width="3" paint-order="stroke">BETAAL</text></g></svg></div>
@@ -188,8 +190,9 @@ function cover() {
       ${book ? `<button id="now" class="box"><small>${told ? "The story so far" : "Now reading"}</small><b>${esc(book.title)}</b><small>${told ? `${pagesOf(book)}${pages ? `, ${pages} this week` : ""}. Turn&nbsp;back&nbsp;&rarr;` : "Read, then tell me"}</small></button>` : '<p class="box">You read it.<br>He gets it wrong.</p>'}
       <div class="say"><div class="bubble">${told ? "And then? What happened next?!" : book ? "Ooh! What's it about?" : "My head's empty. Tell me a story!"}</div></div></div>
     <div class="coupon"><p><span>To</span> Betaal, up the banyan tree</p><p><span>Here's</span> what I'm reading:</p>
-      <button class="go" id="scan">${hello.demo ? "Try the sample" : "Scan a page"}</button>
-      <div class="links"><button class="link" id="paste" aria-label="Paste a link">a link</button><button class="link" id="drop" aria-label="Open a file">a file</button>${hello.demo ? "" : '<button class="link" id="sample" aria-label="Try a sample">a sample</button>'}</div></div>
+      ${desk ? '<textarea id="box" rows="4" aria-label="A link, or the passage itself" placeholder="Paste a link, or a passage from anything"></textarea>' : ""}
+      <button class="go" id="scan">${hello.demo ? "Try the sample" : desk ? "Read it with me" : "Scan a page"}</button>
+      <div class="links">${desk ? '<button class="link" id="snap" aria-label="Open a photo of a page">a photo</button>' : '<button class="link" id="paste" aria-label="Paste a link">a link</button>'}<button class="link" id="drop" aria-label="Open a file">a file</button>${hello.demo ? "" : '<button class="link" id="sample" aria-label="Try a sample">a sample</button>'}</div>${desk ? '<p class="drop">Or drop a file anywhere on this page.</p>' : ""}</div>
     <nav><button id="to-shelf">My books</button><button id="to-today">My day</button><button id="to-club">My club</button></nav>
     <input class="sr" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
     <input class="sr" type="file" id="file" accept="image/*,application/pdf,.txt,.md,text/plain" tabindex="-1" aria-hidden="true">`,
@@ -208,25 +211,39 @@ function cover() {
       label,
     );
   const sample = (event) => begin(event.currentTarget, form({ sample: "true" }), "Opening...");
-  scan.onclick = hello.demo ? sample : () => $("#photo", s).click();
+  scan.onclick = hello.demo ? sample : desk ? () => openText(scan, $("#box", s), begin) : () => $("#photo", s).click();
   if (!hello.demo) $("#sample", s).onclick = sample;
   $("#drop", s).onclick = () => $("#file", s).click();
+  const take = (file) => {
+    const data = new FormData();
+    const small = shrink(file).then((photo) => data.append("file", photo, file.name)); // Uploads faster, reads just as well.
+    small.then(() => begin(scan, data, "Reading it..."));
+  };
   for (const input of $$("input[type=file]", s))
     input.onchange = () => {
       const file = input.files[0];
       input.value = "";
-      if (!file) return;
-      const data = new FormData();
-      const small = shrink(file).then((photo) => data.append("file", photo, file.name)); // Uploads faster, reads just as well.
-      small.then(() => begin(scan, data, "Reading it..."));
+      if (file) take(file);
     };
-  $("#paste", s).onclick = () => paste(s, begin);
+  // Dropped or pasted on the cover: a file opens straight away, a link or passage waits for a tap.
+  s.receive = (files, text) => {
+    if (scan.disabled) return;
+    if (files[0]) take(files[0]);
+    else if (text.trim()) offer(text.trim());
+  };
+  const offer = (text) => {
+    if (!desk) return paste(s, begin, text);
+    $("#box", s).value = text;
+    scan.focus();
+  };
+  if (desk) $("#snap", s).onclick = () => $("#photo", s).click();
+  else $("#paste", s).onclick = () => paste(s, begin);
   $("#to-today", s).onclick = today;
   $("#to-club", s).onclick = club;
   $("#to-shelf", s).onclick = shelf;
   if (book) $("#now", s).onclick = () => (told ? story(book) : shelf());
   if (shared) {
-    paste(s, begin, shared);
+    offer(shared);
     shared = "";
   } else if (!me.met) ask(s);
 }
@@ -320,6 +337,35 @@ async function shrink(file) {
   }
 }
 
+function openText(button, box, begin) {
+  const text = box.value.trim();
+  if (!text) return box.focus();
+  const link = !/\s/.test(text) && /\./.test(text);
+  begin(button, form(link ? { url: text } : { text }), "Reading it...");
+}
+
+/* ---------- a desktop's own ways in ---------- */
+const typing = (event) => event.target.closest?.("input, textarea");
+addEventListener("paste", (event) => {
+  const s = $("#cover");
+  if (!s || typing(event)) return;
+  event.preventDefault();
+  s.receive(event.clipboardData.files, event.clipboardData.getData("text"));
+});
+addEventListener("dragover", (event) => {
+  event.preventDefault(); // Without this the browser would leave Betaal and open the file.
+  if ($("#cover")) app.classList.add("over");
+});
+addEventListener("dragleave", (event) => event.relatedTarget || app.classList.remove("over"));
+addEventListener("drop", (event) => {
+  app.classList.remove("over");
+  if (typing(event) && !event.dataTransfer.files.length) return;
+  event.preventDefault();
+  const link = event.dataTransfer.getData("text/uri-list") || event.dataTransfer.getData("text");
+  $("#cover")?.receive(event.dataTransfer.files, link);
+});
+addEventListener("keydown", (event) => event.key === "Escape" && $(".sheet .link")?.click());
+
 function paste(s, begin, text = "") {
   $(".sheet", s)?.remove();
   s.insertAdjacentHTML(
@@ -334,12 +380,7 @@ function paste(s, begin, text = "") {
   if (text) $(".go", sheet).focus();
   else box.focus();
   $("#close", sheet).onclick = () => sheet.remove();
-  $(".go", sheet).onclick = (event) => {
-    const text = box.value.trim();
-    if (!text) return box.focus();
-    const link = !/\s/.test(text) && /\./.test(text);
-    begin(event.currentTarget, form(link ? { url: text } : { text }), "Reading it...");
-  };
+  $(".go", sheet).onclick = (event) => openText(event.currentTarget, box, begin);
 }
 
 function read() {
