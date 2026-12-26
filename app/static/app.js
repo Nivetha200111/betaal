@@ -465,7 +465,7 @@ function read() {
 
 const over = () => (game.chart ? "That's it" : game.ideas ? "That's the idea" : "That's the story");
 /** The end of what the reader just said, short enough for the box beside Betaal. */
-function lastWords(text, most = 58) {
+function lastWords(text, most = 62) {
   if (text.length <= most) return text;
   return `...${text.slice(-most).replace(/^\S*\s+/, "")}`;
 }
