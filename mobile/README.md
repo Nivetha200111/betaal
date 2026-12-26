@@ -3,8 +3,8 @@
 The live [Betaal](https://betaal-production.up.railway.app) pages, full screen, plus what a website can't do well:
 
 - **Share to Betaal.** Share a link or some text from any app, and Betaal opens it ready to read.
-- **A daily knock.** Betaal asks what happened next in the book you're reading, at a time you pick. It's off until you turn it on, at the foot of **My day**, and stops if you're away for two weeks.
-- **Your phone's own camera, photos, files, microphone and share sheet**, and a way to save a panel to your photos.
+- **A daily knock.** Betaal asks what happened next in the book you're reading, at a time you pick, or up to an hour later if Android is saving battery. On the second day without a page he warns you he's flying back to his tree. It's off until you turn it on, at the foot of **My day**, and stops if you're away for two weeks.
+- **Your phone's own camera, photos, files, microphone and share sheet**, and a way to save a panel or a diagram to your photos.
 
 There are no keys or accounts in the app. It only talks to the live site.
 
@@ -71,9 +71,11 @@ flutter run --dart-define=SITE=http://localhost:8123
 | `lib/reminder.dart` | Plans the knocks as notifications on the phone |
 | `lib/look.dart` | The comic look, for the few screens the app draws |
 | `android/.../MainActivity.kt` | Receives what other apps share |
-| `art/make.sh` | Redraws the icon and splash screen from `art/icon.html` |
+| `art/make.sh` | Redraws the icon, splash screen and pictures from `art/icon.html` |
 
-`bridge.js` finds things on the page by their ids and classes: `#app > .s`, `.home`, `.sheet button.link` and `#today > .side`. If those change in `app/static/app.js`, change them here too.
+`bridge.js` finds things on the page by their ids and classes: `#app > .s`, `.home`, `.sheet button.link` and `#today > .side`. It also reads the reader's books and the night road (`road: {step, last, away}`) from `localStorage`. If any of those change in `app/static/app.js`, change them here too. `lib/knocks.dart` has its own copy of `PATIENCE`, the days before he flies home.
+
+`art/carried.webp` and `art/hang.webp` are copies of the site's paintings in `app/static/betaal`. Copy them again and run `art/make.sh` if they change.
 
 ## Fonts
 

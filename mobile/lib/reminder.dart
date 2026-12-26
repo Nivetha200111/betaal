@@ -50,16 +50,34 @@ class Reminder {
     await plan();
   }
 
-  /// What's on the reader's shelf now: the book they're reading, if any, and how many pages they've told.
-  Future<void> shelf(String book, int pages) async {
+  /// What the page remembers now: the book they're reading, if any, how many pages they've told, and the night road.
+  ///
+  /// [last] is the day they last told him something, or empty before they set out.
+  Future<void> shelf({
+    required String book,
+    required int pages,
+    required String last,
+    required int step,
+    required bool flown,
+  }) async {
+    final next = {'book': book, 'pages': pages, 'last': last, 'step': step, 'flown': flown};
+    if (next.entries.every((now) => _saved.get(now.key) == now.value)) return;
     final before = _saved.getInt('pages');
-    if (before == pages && _saved.getString('book') == book) return;
-    if (before != null && pages > before) {
-      await _saved.setString('told', _today());
-    }
-    await _saved.setInt('pages', pages);
+    final setOut = _saved.getString('last') ?? '';
+    final walked = setOut.isNotEmpty && last == _today() && (last != setOut || step != _saved.getInt('step'));
+    if (walked || (before != null && pages > before)) await _saved.setString('told', _today());
     await _saved.setString('book', book);
+    await _saved.setInt('pages', pages);
+    await _saved.setString('last', last);
+    await _saved.setInt('step', step);
+    await _saved.setBool('flown', flown);
     await plan();
+  }
+
+  Road? get _road {
+    final last = DateTime.tryParse(_saved.getString('last') ?? '');
+    if (last == null) return null;
+    return Road(last: last, riding: (_saved.getInt('step') ?? 0) > 0 && !(_saved.getBool('flown') ?? false));
   }
 
   /// Plans the next two weeks again. Runs one at a time, so two plans never mix.
@@ -76,6 +94,7 @@ class Reminder {
       hour: hour,
       minute: minute,
       book: _saved.getString('book'),
+      road: _road,
       toldToday: _saved.getString('told') == _today(),
     );
     for (final (i, knock) in next.indexed) {
@@ -84,7 +103,7 @@ class Reminder {
         title: 'Knock, knock!',
         body: knock.says,
         scheduledDate: tz.TZDateTime.from(knock.at, tz.UTC),
-        // A few minutes either way is fine, and needs no special permission.
+        // Android may wait up to an hour, to save battery. On the dot would need a special permission.
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(

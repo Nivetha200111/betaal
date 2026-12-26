@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Source for the app icon and splash. art/make.sh photographs each layer. ?layer=back|front|whole|splash -->
+<!-- Source for the app icon and splash. art/make.sh photographs each layer. ?layer=back|front|whole|splash|hanging -->
 <meta charset="utf-8">
 <style>
 html,body{margin:0;background:transparent}
@@ -11,20 +11,26 @@ svg{display:block;width:100vw;height:100vh}
 <pattern id="mist" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(28)"><circle cx="1.5" cy="1.5" r=".6" fill="#6db3b3"/></pattern>
 <filter id="ink" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".12" numOctaves="2" seed="4" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale=".8"/></filter>
 <linearGradient id="thin" x1="0" y1="0" x2="0" y2="1"><stop offset=".05" stop-color="#000"/><stop offset=".25" stop-color="#fff"/></linearGradient><mask id="fade" maskUnits="userSpaceOnUse" x="0" y="0" width="108" height="108"><rect y="5" width="108" height="99" fill="url(#thin)"/></mask>
+<linearGradient id="tips"><stop offset=".158" stop-color="#000"/><stop offset=".27" stop-color="#fff"/></linearGradient><mask id="soft" maskUnits="userSpaceOnUse" x="0" y="0" width="108" height="108"><rect width="108" height="108" fill="url(#tips)"/></mask>
 <clipPath id="tile"><rect x="18" y="18" width="72" height="72" rx="17"/></clipPath>
 <g id="moon"><circle cx="54" cy="56" r="33" fill="#f0c95a" stroke="#231a1c" stroke-width="2.4" filter="url(#ink)"/><circle cx="54" cy="56" r="32" fill="url(#dots)" opacity=".2"/></g>
 <g id="back"><rect width="108" height="108" fill="#1a2750"/><rect y="56" width="108" height="52" fill="#1d6f78"/><rect y="38" width="108" height="70" fill="url(#mist)" opacity=".45"/><use href="#moon"/>
 <g fill="#231a1c" filter="url(#ink)"><path d="M-2-2H110V24Q92 21 80 25T54 23Q40 28 26 24T-2 28Z"/><path d="M24 20Q27 42 23 58Q20 40 20 20ZM84 20Q88 40 83 62Q80 40 80 20ZM92 18Q95 34 92 48Q88 34 88 18Z"/></g></g>
-<g id="betaal" style="filter:sepia(.2) saturate(1.35) contrast(1.12)"><image href="betaal.webp" x="17" y="5" width="74" height="99.3"/><image href="betaal.webp" x="17" y="5" width="74" height="99.3" opacity=".55"/></g>
+<image id="betaal" href="hang.webp" x="17" y="5" width="74" height="99.3"/>
+<image id="pair" href="carried.webp" width="900" height="995"/>
+<g id="faces" transform="translate(-2.5 11) scale(.098)"><use href="#pair"/></g>
+<clipPath id="medal"><path d="M0 0H108V56H85.8A31.8 31.8 0 0 1 22.2 56H0Z"/></clipPath>
+<g id="ride"><use href="#moon"/><g clip-path="url(#medal)"><use href="#pair" transform="translate(20 21) scale(.071)"/></g></g>
 </defs>
 <g id="stage"></g>
 </svg>
 <script>
 const layer=new URLSearchParams(location.search).get('layer');
 document.getElementById('stage').innerHTML={
- back:'<use href="#back"/>',front:'<use href="#betaal"/>',
- whole:'<g clip-path="url(#tile)"><use href="#back"/><use href="#betaal"/></g><rect x="19" y="19" width="70" height="70" rx="16" fill="none" stroke="#231a1c" stroke-width="2.4"/>',
- splash:'<g transform="translate(54 54) scale(.88) translate(-54 -56)"><use href="#moon"/><g mask="url(#fade)"><use href="#betaal"/></g></g>',
+ back:'<use href="#back"/>',front:'<use href="#faces"/>',
+ whole:'<g clip-path="url(#tile)"><use href="#back"/><use href="#faces"/></g><rect x="19" y="19" width="70" height="70" rx="16" fill="none" stroke="#231a1c" stroke-width="2.4"/>',
+ splash:'<g transform="translate(54 54) scale(.9) translate(-54 -56)"><use href="#ride"/></g>',
+ hanging:'<g transform="translate(54 54) scale(.88) translate(-54 -56)"><use href="#moon"/><g mask="url(#fade)"><g mask="url(#soft)"><use href="#betaal"/></g></g></g>',
 }[layer];
 if(layer==='whole')document.querySelector('svg').setAttribute('viewBox','17 17 74 74');
 </script>

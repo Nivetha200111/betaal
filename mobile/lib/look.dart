@@ -172,7 +172,7 @@ class _Dashes extends CustomPainter {
   bool shouldRepaint(_Dashes old) => false;
 }
 
-/// Betaal and his moon, on the night the splash screen starts with.
+/// Betaal and his moon, on the night the splash screen starts with: riding along at first, up his tree when he's stuck.
 class Night extends StatelessWidget {
   const Night({super.key, this.says, this.words, this.onRetry});
 
@@ -190,7 +190,7 @@ class Night extends StatelessWidget {
     child: ColoredBox(
       color: night,
       child: says == null
-          ? Center(child: _betaal(288))
+          ? Center(child: _picture('road', 288))
           : SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 13, 16),
@@ -201,7 +201,7 @@ class Night extends StatelessWidget {
                         child: SingleChildScrollView(
                           child: Column(
                             children: [
-                              _betaal(320),
+                              _picture('betaal', 320),
                               Container(
                                 margin: const EdgeInsets.only(right: 7),
                                 padding: const EdgeInsets.fromLTRB(22, 16, 22, 12),
@@ -236,6 +236,6 @@ class Night extends StatelessWidget {
     ),
   );
 
-  Widget _betaal(double size) =>
-      Image.asset('assets/betaal.png', width: size, height: size, excludeFromSemantics: true);
+  Widget _picture(String name, double size) =>
+      Image.asset('assets/$name.png', width: size, height: size, excludeFromSemantics: true);
 }

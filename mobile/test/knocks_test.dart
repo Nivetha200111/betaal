@@ -39,4 +39,56 @@ void main() {
       expect(all.any((knock) => knock.says.contains('“') || knock.says.contains('{')), isFalse);
     }
   });
+
+  test(
+    'warns on the second quiet day, flies home on the third, and never says it is on the road after that',
+    () {
+      for (final title in [book, null]) {
+        final all = knocks(
+          now: evening,
+          hour: 20,
+          minute: 30,
+          book: title,
+          toldToday: true,
+          road: Road(last: evening, riding: true),
+        );
+        expect(all[0].says, isNot(contains('tree')));
+        expect(all[1].at, DateTime(2026, 12, 28, 20, 30));
+        expect(all[1].says, contains('or I’m flying back to my tree'));
+        expect(all[2].says, contains('flew home'));
+        expect(
+          all.skip(3).any((knock) => knock.says.contains('O king') || knock.says.contains('or I’m flying')),
+          isFalse,
+        );
+        expect(all.where((knock) => knock.says.contains('or I’m flying')), hasLength(1));
+        expect({
+          for (final knock in all) DateTime(knock.at.year, knock.at.month, knock.at.day),
+        }, hasLength(14));
+        for (var i = 1; i < all.length; i++) {
+          expect(all[i].says, isNot(all[i - 1].says));
+        }
+      }
+    },
+  );
+
+  test('counts quiet days from the last page, not from the last look at the app', () {
+    final yesterday = Road(last: DateTime(2026, 12, 25), riding: true);
+    final all = knocks(now: evening, hour: 20, minute: 30, book: book, road: yesterday);
+    expect(all[1].says, contains('or I’m flying back to my tree'));
+    expect(all[3].says, contains('for four days'));
+    final long = Road(last: DateTime(2026, 11, 26), riding: true);
+    expect(
+      knocks(now: evening, hour: 20, minute: 30, book: book, road: long).first.says,
+      contains('for 30 days'),
+    );
+  });
+
+  test('never threatens to leave when he is already up his tree', () {
+    final flown = Road(last: DateTime(2026, 12, 26), riding: false);
+    final all = knocks(now: evening, hour: 20, minute: 30, road: flown);
+    expect(
+      all.any((knock) => knock.says.contains('or I’m flying') || knock.says.contains('O king')),
+      isFalse,
+    );
+  });
 }

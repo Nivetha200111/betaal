@@ -176,14 +176,21 @@ class _ReaderState extends State<Reader> with WidgetsBindingObserver {
   Future<void> _heard(JavaScriptMessage message) async {
     final said = jsonDecode(message.message);
     switch (said) {
-      case {'kind': 'screen', 'book': final String book, 'pages': final int pages}:
+      case {
+        'kind': 'screen',
+        'book': final String book,
+        'pages': final int pages,
+        'last': final String last,
+        'step': final int step,
+        'flown': final bool flown,
+      }:
         _giveUp?.cancel();
         _going = home;
         if (_stage != _Stage.open) {
           _show(_Stage.open);
           _showKnock();
         }
-        await widget.reminder.shelf(book, pages);
+        await widget.reminder.shelf(book: book, pages: pages, last: last, step: step, flown: flown);
       case {'kind': 'knock'}:
         await reminderCoupon(context, widget.reminder);
         _showKnock();
@@ -216,7 +223,7 @@ class _ReaderState extends State<Reader> with WidgetsBindingObserver {
   Future<String?> _sharePanel(Uint8List png) async {
     final send = await coupon<bool>(
       context,
-      title: 'Your panel is ready!',
+      title: 'Your drawing is ready!',
       children: (context) => [
         Go('Send it to a friend', onTap: () => Navigator.pop(context, true)),
         const SizedBox(height: 6),
@@ -229,7 +236,7 @@ class _ReaderState extends State<Reader> with WidgetsBindingObserver {
       return _share(
         ShareParams(
           files: [XFile.fromData(png, mimeType: 'image/png')],
-          fileNameOverrides: ['my-betaal-panel.png'],
+          fileNameOverrides: ['my-betaal.png'],
         ),
       );
     }

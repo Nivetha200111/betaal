@@ -52,7 +52,14 @@
     } catch {}
     const books = Array.isArray(me.books) ? me.books : [];
     const book = books.some((b) => b.title === me.now) ? me.now : "";
-    return { book, pages: books.reduce((sum, b) => sum + (b.pages?.length || 0), 0) };
+    const { step, last, away } = me.road || {}; // The night road. Missing until the first page is told.
+    return {
+      book,
+      pages: books.reduce((sum, b) => sum + (b.pages?.length || 0), 0),
+      last: String(last || ""),
+      step: Math.trunc(step) || 0,
+      flown: Boolean(away),
+    };
   };
   const changed = () => {
     if (!screen()) return;
