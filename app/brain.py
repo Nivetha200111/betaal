@@ -463,10 +463,17 @@ def _echo(line: str, said: str) -> bool:
     return SequenceMatcher(None, line.lower(), said.lower()).ratio() > 0.75
 
 
-def _explains(line: str, answer: dict) -> bool:
-    """Whether an explanation is about this line, and not a copy of it or of the instructions."""
+def _reads_out(passage: str, said: str, run: int = 8) -> bool:
+    """Whether an explanation reads the page back, eight or more words in a row, instead of explaining it."""
+    page = " " + " ".join(re.findall(r"\w+", passage.lower())) + " "
+    words = re.findall(r"\w+", said.lower())
+    return any(f" {' '.join(words[i : i + run])} " in page for i in range(len(words) - run + 1))
+
+
+def _explains(line: str, answer: dict, passage: str = "") -> bool:
+    """Whether an explanation is about this line, and not a copy of it, of the page or of the instructions."""
     text, word = _text(answer.get("text"), 320), _text(answer.get("word"), 40)
-    return len(text) > 12 and not _echo(line, text) and bool(word) and word.lower() in line.lower()
+    return len(text) > 12 and not _echo(line, text) and not _reads_out(passage, text) and bool(word) and word.lower() in line.lower()
 
 
 MOST_PAGE = 6000
@@ -628,9 +635,9 @@ class Brain:
             f"<passage>{passage[:5000]}</passage>\n<line>{line}</line>\nWhat does that line mean?",
             EXPLAIN_SHAPE,
             EXPLAIN_EXAMPLE,
-            lambda found: _explains(line, found),
+            lambda found: _explains(line, found, passage),
         )
-        if not _explains(line, answer):
+        if not _explains(line, answer, passage):
             raise SarvamError("think", "no explanation")
         text, word, means = _text(answer["text"], 320), _text(answer["word"], 40), _text(answer.get("means"), 60)
         if not means or word.lower() in (one.lower() for one in reader.knows):
@@ -639,10 +646,13 @@ class Brain:
 
     async def reason(self, line: str, passage: str, reader: Reader | None = None) -> dict:
         asked = f"<passage>{passage[:5000]}</passage>\n<line>{line}</line>\nWhy does that line matter?"
-        calm = lambda found: not _spoils(_text(found.get("text"), 320), passage)  # noqa: E731
+        def calm(found: dict) -> bool:
+            text = _text(found.get("text"), 320)
+            return not _spoils(text, passage) and not _reads_out(passage, text)
+
         answer = await self._ask(WHY, asked, WHY_SHAPE, WHY_EXAMPLE, calm)
         text = _text(answer.get("text"), 320)
-        if not text or _parrots(WHY, answer):
+        if not text or _parrots(WHY, answer) or _reads_out(passage, text):
             raise SarvamError("think", "no reason")
         return {"text": text, "word": "", "means": ""}
 

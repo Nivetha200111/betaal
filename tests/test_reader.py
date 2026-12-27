@@ -3,7 +3,7 @@ import json
 import pytest
 
 from app import reader
-from app.brain import SAMPLE, Brain, remembered
+from app.brain import SAMPLE, Brain, _explains, remembered
 from app.game import Game, Part, Quarrel
 from app.reader import Reader
 from app.samples import STORY_TWO, story_two
@@ -119,3 +119,11 @@ def test_the_picture_beside_a_riddle_is_the_part_it_asks_about():
     game = Game("t", [], [Part(text, {}, "Who?") for text in texts])
     game.quarrel = Quarrel("The young man avoided his landlady on the staircase. Is it rude to hide?", ["x"], riddle=True)
     assert game.disputed().text == texts[2]
+
+
+def test_reading_the_page_back_is_not_an_explanation():
+    page = "On a hot evening in July a young man came out of his garret and walked slowly to the bridge. He had avoided his landlady."
+    copied = {"text": page, "word": "landlady", "means": "she owns his room"}
+    assert not _explains("He had avoided his landlady.", copied, page)
+    told = {"text": "He sneaked past the woman he rents from.", "word": "landlady", "means": "she owns his room"}
+    assert _explains("He had avoided his landlady.", told, page)
