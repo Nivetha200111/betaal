@@ -28,6 +28,35 @@ def heading(markdown: str) -> str:
     return re.sub(r"[*_`#]", "", found[1]).strip()[:60] if found else ""
 
 
+_LITTLE = {"a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "with"}
+_CHAPTER = re.compile(r"^(chapter|part|book|section|act|scene|canto)\b[\s.:]*([ivxlcdm]+|\d+|\w+)?[\s.:]*$", re.I)
+
+
+def running(markdown: str) -> tuple[str, str]:
+    """The book's name printed along the top of a page, and the page without it.
+
+    It stands alone above the text, in capitals or with every big word capitalised, and never ends like a sentence.
+    """
+    lines = markdown.splitlines()
+    first = next((i for i, line in enumerate(lines) if line.strip()), None)
+    if first is None or (first + 1 < len(lines) and lines[first + 1].strip()):
+        return "", markdown
+    line = re.sub(r"^[#*_`\s]+|[*_`\s]+$", "", lines[first])
+    name = re.sub(r"^\d+\s+|\s+\d+$", "", line)
+    words = name.split()
+    big = [word for word in words if word.lower() not in _LITTLE]
+    if not 1 <= len(words) <= 8 or not big or name[-1] in ".!?,;:…\"”'’" or not all(word[0].isupper() for word in big):
+        return "", markdown
+    if not any(other.strip() and not other.lstrip().startswith("#") for other in lines[first + 1 :]):
+        return "", markdown  # There is nothing else on the page, so this is the page.
+    rest = "\n".join(lines[first + 1 :])
+    if _CHAPTER.match(name):
+        return "", rest
+    if name.isupper():
+        words = [word.lower() if i and word.lower() in _LITTLE else word.capitalize() for i, word in enumerate(words)]
+    return " ".join(words)[:60], rest
+
+
 def opened(markdown: str) -> str:
     """The same page, with the first line of its story put back if the scan took it for a heading.
 

@@ -108,3 +108,20 @@ def test_paragraphs_on_one_line_each_only_get_their_ends_checked():
 def test_an_opening_line_is_never_mistaken_for_the_title(page, title, text):
     page = passage.opened(page)
     assert (passage.heading(page), passage.tidy(page)) == (title, text)
+
+
+@pytest.mark.parametrize(
+    ("page", "name", "text"),
+    [
+        ("CRIME AND PUNISHMENT\n\n## CHAPTER I\n\nOn a hot evening he left.", "Crime and Punishment", "On a hot evening he left."),
+        ("12 The Jungle Book\n\nHe ran off.", "The Jungle Book", "He ran off."),
+        ("CHAPTER IV\n\nHe ran off.", "", "He ran off."),
+        ("He ran off.\n\nThen he slept.", "", "He ran off. Then he slept."),
+        ("Yes, Sir!\n\nHe ran off.", "", "Yes, Sir! He ran off."),
+        ("On a hot evening\nhe left the house.", "", "On a hot evening he left the house."),
+        ("THE END", "", "THE END"),
+    ],
+)
+def test_the_books_name_along_the_top_is_not_part_of_the_story(page, name, text):
+    found, rest = passage.running(page)
+    assert (found, passage.tidy(rest)) == (name, text)

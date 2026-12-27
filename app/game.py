@@ -111,10 +111,12 @@ class Game(Item):
         return not self.gentle
 
     def disputed(self) -> Part:
-        """The part Betaal is arguing about: the one that shares the most words with his point."""
-        words = lambda text: set(re.findall(r"\w{3,}", text.lower())) - {"the", "and", "that", "for", "its"}  # noqa: E731
-        point = words(self.quarrel.point)
-        return max(self.parts, key=lambda part: len(point & words(part.text)))
+        """The part Betaal is asking about: the one whose own words, not the ones every part shares, are in his question."""
+        split = lambda text: {word[:6] for word in re.findall(r"\w{4,}", text.lower())}  # noqa: E731
+        asked = split(self.quarrel.point)
+        told = [split(part.text) for part in self.parts]
+        rare = lambda word: len(word) / sum(word in one for one in told)  # noqa: E731
+        return self.parts[max(range(len(told)), key=lambda i: sum(rare(word) for word in told[i] & asked))]
 
     def result(self) -> dict:
         """The finished comic page. Betaal has filled in whatever the reader left out, so there are no gaps."""

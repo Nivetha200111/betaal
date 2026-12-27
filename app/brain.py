@@ -61,7 +61,7 @@ It is printed on the panel, so never write "it" or "this" for the thing the poin
 
 EXPLAIN = f"""You are a clever, funny friend helping someone understand one line of what they are reading.
 "text": what the line really means, the way you would tell a friend who got lost, in plain, casual English. One or two short
-sentences in your own new words, keeping the names of people and places. Never repeat or lightly reword the line,
+sentences in your own new words, keeping names, places and who people are to each other exactly right. Never repeat or lightly reword the line,
 and never give away what happens later.
 "word": the hardest word or phrase in the line, copied exactly.
 "means": what that word means here, at most 5 words. {_DATA}"""

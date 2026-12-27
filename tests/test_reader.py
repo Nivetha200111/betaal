@@ -112,3 +112,10 @@ async def test_he_only_brings_up_an_opinion_the_reader_really_gave():
 
 def test_the_two_sample_pages_follow_each_other():
     assert not set(SAMPLE) & set(STORY_TWO) and len(story_two()) == len(STORY_TWO)
+
+
+def test_the_picture_beside_a_riddle_is_the_part_it_asks_about():
+    texts = ["A young man left his small room in July.", "He walked toward the bridge.", "He avoided his landlady on the stairs."]
+    game = Game("t", [], [Part(text, {}, "Who?") for text in texts])
+    game.quarrel = Quarrel("The young man avoided his landlady on the staircase. Is it rude to hide?", ["x"], riddle=True)
+    assert game.disputed().text == texts[2]
