@@ -381,6 +381,14 @@ def _explains(line: str, answer: dict) -> bool:
     return len(text) > 12 and not _echo(line, text) and bool(word) and word.lower() in line.lower()
 
 
+MOST_PAGE = 6000
+# In tests on 50 answers, right ones scored 0.8 or more and wrong ones 0.2 or less, in English, Tamil and Tanglish.
+RIGHT = {
+    "right": "Is the reader's answer to the question right, going by the page, even if it is short, casual or in other words?",
+    "point": "Does the reader's answer get the main point of the right answer?",
+}
+
+
 class Brain:
     demo = False
 
@@ -523,27 +531,31 @@ class Brain:
             raise SarvamError("translate", "empty reply")
         return found
 
-    async def judge(self, telling: str, parts: dict[int, Part], latest: str = "") -> dict[int, float]:
+    async def judge(self, telling: str, parts: dict[int, Part], latest: str = "", page: str = "") -> dict[int, float]:
         """The chance that the reader has told each part, in any language. `latest` is what they said just now."""
         latest = latest or telling
         if not parts or not telling.strip():
             return {}
         questions = {
-            f"{i}.{n}": f"Does this retelling say, even roughly, that {said}"
+            str(i): f"Question: {part.ask} Right answer: {part.text} Does the reader's retelling include roughly that answer, "
+            "even in other words or another language? Judge only what the reader said, not the page."
             for i, part in parts.items()
-            for n, said in enumerate({part.text, part.gist} - {""})
         }
-        # A long telling can bury a part, so each sentence is judged on its own as well as all of them together.
         # Mixed languages are judged in English too, because the judge misses some of them.
-        texts = {telling, *_sentences(latest)}
         try:
             english = await self._sarvam.translate(latest, "auto", ENGLISH)
         except SarvamError:
             english = ""
-        if english:
-            texts |= {english, *_sentences(english)}
-        answers = await asyncio.gather(*(self._sarvam.decide(text, questions) for text in texts))
-        return {i: max(answer[q] for answer in answers for q in questions if q.startswith(f"{i}.")) for i in parts}
+        texts = {telling, latest, english} - {""}
+        answers = await asyncio.gather(
+            *(self._sarvam.decide(f"Page: {page[:MOST_PAGE]}\n\nReader's retelling: {text}", questions) for text in texts)
+        )
+        return {i: max(answer[str(i)] for answer in answers) for i in parts}
+
+    async def right(self, said: str, part: Part, page: str) -> bool:
+        """Whether the reader's answer about one part is right. The judge sees the question, or a short answer means nothing."""
+        state = f"Page: {page[:MOST_PAGE]}\n\nQuestion: {part.ask}\nRight answer: {part.text}\nReader's answer: {said}"
+        return max((await self._sarvam.decide(state, RIGHT)).values()) >= SURE
 
     async def make_up(self, game: Game, wanted: list[int]) -> None:
         """Fill the forgotten parts with Betaal's own version."""
@@ -841,7 +853,10 @@ class DemoBrain(Brain):
             raise SarvamError("key", "needs a Sarvam key")
         return self.TAMIL[[entry[0] for entry in self.EXPLAINED].index(text)]
 
-    async def judge(self, telling, parts, latest=""):
+    async def right(self, said, part, page):
+        return (await self.judge(said, {0: part}))[0] >= SURE
+
+    async def judge(self, telling, parts, latest="", page=""):
         known = {part.text: key for part, key in zip(sample_parts(), self.KEYS, strict=True)}
         known |= {part.text: key for part, key in zip(tech_diagram()[1], self.TECH_KEYS, strict=True)}
         return {

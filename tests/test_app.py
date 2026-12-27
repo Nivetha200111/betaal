@@ -576,11 +576,21 @@ class Judge:
         return "She made the tea early."
 
     async def decide(self, state, questions):
+        self.seen = state, questions
         return {key: 0.9 if "tea" in state else 0.1 for key in questions}
 
 
 async def test_a_telling_is_judged_in_english_too():
     assert await Brain(Judge()).judge("அவ சீக்கிரமா போட்டா", {0: Part("She made tea.", {}, "?")}) == {0: 0.9}
+
+
+async def test_an_answer_is_judged_with_its_question_and_the_page():
+    judge = Judge()
+    part = Part("Father Wolf said it was time to hunt.", {}, "What did Father Wolf want to do?")
+    assert not await Brain(judge).right("He wanted to go hunting.", part, "It is time to hunt again.")
+    for needed in ("What did Father Wolf want to do?", "He wanted to go hunting.", "It is time to hunt again."):
+        assert needed in judge.seen[0]
+    assert await Brain(judge).right("tea", part, "")
 
 
 @pytest.mark.parametrize(

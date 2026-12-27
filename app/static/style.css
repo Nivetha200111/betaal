@@ -132,6 +132,8 @@ textarea { resize: none; }
 .sheet h2 { font: 400 30px/1.05 Bangers, sans-serif; letter-spacing: 0.03em; color: var(--dry); }
 .sheet p { margin-top: -5px; font: 400 16px/1.4 var(--type); }
 .sheet .link { justify-self: center; margin-top: -6px; }
+.sheet .ghost { margin: 0 7px 10px 0; }
+.sheet.peek .scroll { max-height: 46vh; overflow-y: auto; font: 400 18px/1.5 var(--type); }
 
 /* read */
 #read .paper { display: flex; flex-direction: column; gap: 9px; }
@@ -168,6 +170,8 @@ textarea { resize: none; }
 .side .btn { scale: calc(1 + var(--lvl) * 0.05); }
 .side .btn i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; background: currentColor; }
 .side .link { align-self: center; }
+.swap { align-self: center; display: flex; gap: 25px; }
+.swap .link, #gap .alt .link { white-space: nowrap; }
 .talk .side .link { min-height: 44px; padding: 0; text-decoration: none; }
 .talk .side .link::before { content: ""; position: absolute; z-index: -1; inset: 9px -9px 7px; background: var(--note); border: 2.5px solid var(--ink); border-radius: 2px 4px 3px 2px; }
 .talk .side .link { position: relative; z-index: 0; padding-top: 3px; }
@@ -185,8 +189,9 @@ textarea { resize: none; }
 #gap .low { flex: none; display: flex; align-items: flex-end; height: 74px; }
 #gap .low .go { flex: 1; min-width: 0; margin-right: 134px; padding-inline: 6px; }
 #gap .crown { position: absolute; right: -8px; bottom: -34px; width: 151px; pointer-events: none; }
-#gap .alt { display: flex; gap: 6px; }
-#gap .alt .link { padding-inline: 4px 8px; }
+#gap .alt { display: flex; padding-right: 128px; }
+#gap .alt .link { padding-inline: 4px 6px; }
+@media (max-width: 379px) { #gap .alt .link { font-size: 14.5px; padding-inline: 3px 5px; } }
 
 /* Betaal disagrees: he has more to say, so he gets more of the page */
 #gap.argue .hang { flex: 1.5 1 240px; max-height: 330px; }

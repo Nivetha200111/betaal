@@ -11,6 +11,8 @@ RECAP_POINTS = 10
 WIN_POINTS = 10
 DRAW_POINTS = 5
 SURE = 0.62
+# A retelling is judged with the page beside it, which makes the judge readier to say yes, so it has to be surer.
+TOLD = 0.74
 
 
 @dataclass
@@ -83,7 +85,7 @@ class Game(Item):
 
     def tell(self, chances: dict[int, float]) -> list[int]:
         """Mark the parts the judge is sure about. Returns the new ones."""
-        new = [i for i, chance in chances.items() if chance >= SURE and not self.parts[i].drawn]
+        new = [i for i, chance in chances.items() if chance >= TOLD and not self.parts[i].drawn]
         for i in new:
             self.parts[i].told = True
         return new

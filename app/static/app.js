@@ -25,6 +25,18 @@ const week = () => {
 const ARTICLES = "Blogs and articles";
 /** The book being read now, if there is one. Every page told goes into that book's comic. */
 const reading = () => me.books.find((book) => book.title === me.now);
+/** Gives a book its real name once its first page is told. If that book is already on the shelf, the page joins it. */
+function rename(from, to) {
+  to = to.trim().slice(0, 60);
+  const book = me.books.find((one) => one.title === from);
+  const same = me.books.find((one) => one !== book && one.title.toLowerCase() === to.toLowerCase());
+  if (same) {
+    same.pages = [...same.pages, ...book.pages].slice(-80);
+    me.books = me.books.filter((one) => one !== book);
+  } else book.title = to;
+  me.now = same?.title || to;
+  keep();
+}
 function open(title) {
   title = title.trim().slice(0, 60);
   let book = me.books.find((other) => other.title.toLowerCase() === title.toLowerCase());
@@ -217,7 +229,7 @@ function cover() {
       : told
         ? ["And then? What happened next?!", "Tired already? One more page!", "Mind the puddle. What happened next?"][step % 3]
         : book
-          ? "Ooh! What's it about?"
+          ? "Good pick! Now show me a page of it."
           : "My head's empty. Tell me a story!";
   const s = show(
     "cover",
@@ -246,6 +258,8 @@ function cover() {
         game.panels = Array(game.count).fill(null);
         // A link is its own thing, so it never lands in the middle of a novel.
         game.book = fields.has("url") ? ARTICLES : fields.has("sample") ? game.title : me.now || game.title;
+        game.aside = fields.has("url") || fields.has("sample"); // Neither one becomes the book on the go.
+        game.unnamed = !game.aside && !me.now;
         read();
       },
       label,
@@ -287,7 +301,7 @@ function cover() {
   if (shared) {
     offer(shared);
     shared = "";
-  } else if (!me.met) ask(s);
+  } else if (!me.met) welcome(s, sample("story"));
 }
 
 /** Take what another app sent, from #link= or #text=. A hash never leaves the phone, so the server's logs don't see it. */
@@ -331,7 +345,7 @@ function shut(s) {
 }
 // Every pop-up has a link that closes it. Escape and a tap outside press that link.
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !event.isComposing) $(".sheet .link")?.click();
+  if (event.key === "Escape" && !event.isComposing) $(".sheet .link, .sheet .close")?.click();
 });
 let pressed = null;
 addEventListener("pointerdown", (event) => (pressed = event.target));
@@ -340,16 +354,39 @@ addEventListener("click", (event) => {
   if (!sheet || event.timeStamp < Number(sheet.dataset.at) || sheet.contains(event.target) || sheet.contains(pressed)) return;
   // A stray tap doesn't throw away what's been typed.
   if ($$("input, textarea", sheet).some((box) => box.value.trim())) return;
-  $(".link", sheet)?.click();
+  $(".link, .close", sheet)?.click();
 });
 
-/** What are you reading? Asked on the first visit, and whenever there's a new book. */
+/** The first visit: try him on a story that's ready, or go straight to your own book. */
+function welcome(s, tryIt) {
+  const sheet = popUp(
+    s,
+    `<div class="sheet" aria-label="Meet Betaal"><h2>I'm Betaal. Tell me a story!</h2><p>Read a page, then tell me what happened. I'll draw it as a comic. Skip a bit and I'll make something up.</p>
+    <button class="go">Try me in a minute</button><button class="ghost close">Bring my own book</button></div>`,
+  );
+  const met = () => {
+    me.met = true;
+    keep();
+  };
+  $(".go", sheet).focus({ preventScroll: true });
+  $(".go", sheet).onclick = (event) => {
+    met();
+    tryIt(event);
+  };
+  $(".close", sheet).onclick = () => {
+    met();
+    shut(s);
+    ($("#box", s) || $("#scan", s)).focus({ preventScroll: true });
+  };
+}
+
+/** Asked whenever there's a new book for the shelf. */
 function ask(s) {
   const sheet = popUp(
     s,
     `<form class="sheet" aria-label="What are you reading?"><h2>What are you reading?</h2><p>Tell me what happens as you go. I'll draw it, so you never lose your place.</p>
     <input type="text" maxlength="60" aria-label="The book's name" placeholder="A novel, a comic, anything" autocomplete="off">
-    <button class="go">This one!</button><button class="link" type="button">${me.met ? "Never mind" : "Just looking"}</button></form>`,
+    <button class="go">This one!</button><button class="link" type="button">Never mind</button></form>`,
   );
   sheet.onsubmit = (event) => {
     event.preventDefault();
@@ -357,12 +394,9 @@ function ask(s) {
     if (!title) return $("input", sheet).focus();
     open(title);
     cover();
+    $("#box")?.focus();
   };
-  $(".link", sheet).onclick = () => {
-    me.met = true;
-    keep();
-    shut(s);
-  };
+  $(".link", sheet).onclick = () => shut(s);
 }
 
 /** Every book, as the comic it is turning into. */
@@ -414,8 +448,8 @@ async function shrink(file) {
 }
 
 /** Pressing the button with nothing typed. */
-function nothing(box) {
-  toast("Type something first.");
+function nothing(box, words = "Paste a link or a passage first.") {
+  toast(words);
   box.focus();
 }
 
@@ -536,6 +570,16 @@ function read() {
   $(".go", s).onclick = tell;
 }
 
+/** The page again, for anyone who needs another look. Nothing said so far is lost. */
+function peek(s) {
+  const sheet = popUp(
+    s,
+    `<div class="sheet peek" aria-label="The page"><h2>${esc(game.title)}</h2><div class="scroll" tabindex="0">${game.lines.map(esc).join(" ")}</div><button class="go close">Got it</button></div>`,
+  );
+  $(".close", sheet).onclick = () => shut(s);
+  $(".close", sheet).focus({ preventScroll: true });
+}
+
 const over = () => (game.chart ? "That's it" : game.ideas ? "That's the idea" : "That's the story");
 /** The end of what the reader just said, short enough for the box beside Betaal. */
 function lastWords(text, most = 62) {
@@ -547,7 +591,7 @@ function tell() {
   const s = show(
     "tell",
     `<div class="stage grow"></div><div class="talk">${TREE}
-    <div class="pal"></div><div class="side"><div class="say"><div class="cap bubble" aria-live="polite">${game.chart ? "So? How does it work?" : game.ideas ? "So? What's the big idea?" : "So? What happened?"}</div></div><button class="btn"><i></i>Start talking</button><button class="link">Type instead</button></div></div>`,
+    <div class="pal"></div><div class="side"><div class="say"><div class="cap bubble" aria-live="polite">${game.chart ? "So? How does it work?" : game.ideas ? "So? What's the big idea?" : "So? What happened?"}</div></div><button class="btn"><i></i>Start talking</button><div class="swap"><button class="link" id="swap">Type instead</button><button class="link" id="peek" aria-label="Peek at the page again">Peek</button></div></div></div>`,
   );
   const cap = $(".cap", s);
   const button = $(".btn", s);
@@ -626,32 +670,52 @@ function tell() {
       },
       waiting || listener ? "One second..." : "Drawing...",
     );
-  button.onclick = async () => {
-    if (listener || game.panels.some(Boolean)) return end();
+  const say = $(".say", s);
+  const swap = $("#swap", s);
+  let box = null; // The typing box, when the reader would rather type.
+  const start = async () => {
     await busy(button, async () => {
       await listen((clip) => send(clip));
       cap.textContent = hello.demo ? "Demo: I can't hear without a Sarvam key, so sample lines play as you talk." : "I'm listening...";
     });
     if (listener) button.innerHTML = `<i></i>${over()}`;
   };
-  $(".link", s).onclick = (event) => {
-    event.currentTarget.remove();
+  const talk = () => {
+    box?.remove();
+    box = null;
+    say.style.display = "";
+    swap.textContent = "Type instead";
+    button.innerHTML = "<i></i>Start talking";
+    button.onclick = () => (listener || button.textContent.startsWith(over()) || game.panels.every(Boolean) ? end() : start());
+  };
+  const type = () => {
     stopListening();
-    button.textContent = "Say it";
-    cap.parentNode.outerHTML = '<textarea rows="3" aria-label="Tell the story" placeholder="' + (game.chart ? "So first..." : game.ideas ? "So the writer thinks..." : "So there was this wolf...") + '"></textarea>';
-    const box = $("textarea", s);
+    say.style.display = "none";
+    swap.textContent = "Talk instead";
+    say.insertAdjacentHTML("afterend", `<textarea rows="3" aria-label="Tell the story" placeholder="${game.panels.some(Boolean) ? "What else?" : game.chart ? "So first..." : game.ideas ? "So the writer thinks..." : "So there was this wolf..."}"></textarea>`);
+    box = $("textarea", s);
+    const label = () => (button.textContent = box?.value.trim() || !game.panels.some(Boolean) ? "Say it" : over());
+    label();
+    box.oninput = label;
     box.focus();
     button.onclick = async () => {
       const text = box.value.trim();
-      if (!text) return game.panels.some(Boolean) ? end() : box.focus();
+      if (!text) return game.panels.some(Boolean) ? end() : nothing(box, "Type what happened first.");
       box.value = "";
       send(null, text);
       await busy(button, () => line, "...");
+      if (!s.isConnected || !box) return;
       box.placeholder = game.ideas ? "What else?" : "What else happened?";
-      if (s.isConnected) button.textContent = over();
-      box.oninput = () => (button.textContent = box.value.trim() ? "Say it" : over());
+      label();
     };
   };
+  talk();
+  swap.onclick = () => {
+    if (!box) return type();
+    talk();
+    if (!game.panels.every(Boolean)) start();
+  };
+  $("#peek", s).onclick = () => peek(s);
 }
 
 /** A spoken line. Kept for this visit, so hearing it again is instant and costs nothing. */
@@ -671,7 +735,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No,
     `${HOME}<div class="hang">${TREE}<p class="box">${esc(top)}</p><div class="pal">${betaal(mood)}</div><div class="say"><div class="bubble" aria-live="polite">${esc(says)}</div></div></div>
     <div class="panel slam">${single(scene)}</div>
     <div class="low"><button class="go red">${go}</button><div class="crown">${king()}</div></div>
-    <div class="alt"><button class="link" id="type">Type instead</button><button class="link" id="show">${quit}</button></div>`,
+    <div class="alt"><button class="link" id="type">Type it</button><button class="link" id="peek" aria-label="Peek at the page again">Peek</button><button class="link" id="show">${quit}</button></div>`,
   );
   const button = $(".go", s);
   const bubble = $(".bubble", s);
@@ -718,6 +782,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No,
     delete button.dataset.on;
   };
   button.onclick = speak;
+  $("#peek", s).onclick = () => peek(s);
   $("#type", s).onclick = () => {
     if (go === "No, Betaal!") bubble.textContent = ask;
     const sheet = popUp(
@@ -728,7 +793,7 @@ function question({ top, scene, says, mood, ask, answer, giveUp, next, go = "No,
     const box = $("input", sheet);
     const tell = $(".go", sheet);
     box.focus();
-    tell.onclick = () => (box.value.trim() ? busy(tell, () => check(said(null, box.value)), "Hmm...") : nothing(box));
+    tell.onclick = () => (box.value.trim() ? busy(tell, () => check(said(null, box.value)), "Hmm...") : nothing(box, "Type your answer first."));
     // Braces matter here: a key handler that returns false cancels the key, and nothing can be typed.
     box.onkeydown = (event) => {
       if (event.key === "Enter" && !event.isComposing) tell.click();
@@ -810,9 +875,9 @@ async function done() {
   result = await api(`passages/${game.id}/done`);
   const now = me.now;
   const book = open(game.book);
-  if (game.book === ARTICLES && now) me.now = now; // An article doesn't replace the book on the go.
+  if (game.aside) me.now = now;
   book.pages = [...book.pages, { title: result.title, panels: result.panels, said: result.said.slice(0, 500), ...(result.chart && { chart: result.chart }) }].slice(-80);
-  Object.assign(result, { id: game.id, book: book.title, page: book.pages.length });
+  Object.assign(result, { unnamed: game.unnamed, id: game.id, book: book.title, page: book.pages.length });
   me.weeks = { [week()]: (me.weeks[week()] || 0) + 1 };
   result.walked = walk();
   keep();
@@ -844,7 +909,30 @@ function finished() {
   ready.catch(() => {});
   $("#share", s).onclick = (event) => busy(event.currentTarget, async () => share(await ready), "Inking...");
   $("#send", s).onclick = (event) => sendToClub(event.currentTarget, result.id);
-  $(".go", s).onclick = cover;
+  $(".go", s).onclick = () => (result.unnamed ? christen(s) : cover());
+}
+
+/** The first page of a new book is told, so now it needs its name. */
+function christen(s) {
+  const sheet = popUp(
+    s,
+    `<form class="sheet" aria-label="Which book is this from?"><h2>Which book is this from?</h2><p>I'll keep its pages together, so you can pick up where you left off.</p>
+    <input type="text" maxlength="60" aria-label="The book's name" placeholder="The name on the cover" autocomplete="off">
+    <button class="go">Save it</button><button class="link" type="button">Skip</button></form>`,
+  );
+  const box = $("input", sheet);
+  box.focus();
+  sheet.onsubmit = (event) => {
+    event.preventDefault();
+    if (!box.value.trim()) return nothing(box, "Type the book's name, or skip.");
+    rename(result.book, box.value);
+    result.unnamed = false;
+    cover();
+  };
+  $(".link", sheet).onclick = () => {
+    result.unnamed = false;
+    cover();
+  };
 }
 
 /** One panel to share, with its lettering built in. */

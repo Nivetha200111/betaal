@@ -18,7 +18,7 @@ from . import links, passage
 from .brain import GLOAT, HUSH, SAMPLE, Brain, DemoBrain, ended
 from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
-from .game import RECAP_POINTS, SURE, Game, Recap, Shelf
+from .game import RECAP_POINTS, Game, Recap, Shelf
 from .samples import TECH
 from .sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
 
@@ -291,7 +291,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             game.heard.append(said)
             if game.missing:
                 budget.check()
-                new = game.tell(await brain.judge(game.telling, game.missing, said))
+                new = game.tell(await brain.judge(game.telling, game.missing, said, " ".join(game.lines)))
         return {"said": said, "panels": [{"part": i, "scene": game.parts[i].scene} for i in new]}
 
     @app.post("/api/passages/{game_id}/finish")
@@ -316,7 +316,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         right = False
         if said:
             budget.check()
-            right = (await brain.judge(said, {0: game.parts[part]})).get(0, 0) >= SURE
+            right = await brain.right(said, game.parts[part], " ".join(game.lines))
         if right:
             game.parts[part].fixed = True
             game.heard.append(said)
