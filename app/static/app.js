@@ -333,6 +333,12 @@ function popUp(s, html) {
   sheet.setAttribute("role", "dialog");
   sheet.setAttribute("aria-modal", "true");
   sheet.dataset.at = performance.now();
+  // Escape, a tap outside and the Android app's back button all press the pop-up's link, so one without a link gets a hidden one.
+  if (!$("button.link", sheet)) {
+    const link = Object.assign(document.createElement("button"), { type: "button", className: "link", hidden: true });
+    link.onclick = () => $(".close", sheet).click();
+    sheet.append(link);
+  }
   return sheet;
 }
 function shut(s) {
@@ -345,7 +351,7 @@ function shut(s) {
 }
 // Every pop-up has a link that closes it. Escape and a tap outside press that link.
 addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !event.isComposing) $(".sheet .link, .sheet .close")?.click();
+  if (event.key === "Escape" && !event.isComposing) $(".sheet .link")?.click();
 });
 let pressed = null;
 addEventListener("pointerdown", (event) => (pressed = event.target));
@@ -354,7 +360,7 @@ addEventListener("click", (event) => {
   if (!sheet || event.timeStamp < Number(sheet.dataset.at) || sheet.contains(event.target) || sheet.contains(pressed)) return;
   // A stray tap doesn't throw away what's been typed.
   if ($$("input, textarea", sheet).some((box) => box.value.trim())) return;
-  $(".link, .close", sheet)?.click();
+  $(".link", sheet)?.click();
 });
 
 /** The first visit: try him on a story that's ready, or go straight to your own book. */
