@@ -89,6 +89,32 @@ async function toWav(blob) {
   return new Blob([view], { type: "audio/wav" });
 }
 
+/** One take of the reader's voice, up to `seconds` long. Resolves to a WAV when it ends. It only ever lives in this page. */
+export async function record(seconds, onTick = () => {}) {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+  });
+  const recorder = new MediaRecorder(stream);
+  const parts = [];
+  recorder.ondataavailable = (event) => parts.push(event.data);
+  const began = performance.now();
+  const stop = () => recorder.state !== "inactive" && recorder.stop();
+  const timer = setInterval(() => {
+    const left = seconds - (performance.now() - began) / 1000;
+    onTick(Math.max(0, Math.ceil(left)));
+    if (left <= 0) stop();
+  }, 200);
+  const wav = new Promise((done, fail) => {
+    recorder.onstop = () => {
+      clearInterval(timer);
+      stream.getTracks().forEach((track) => track.stop());
+      toWav(new Blob(parts, { type: recorder.mimeType })).then(done, fail);
+    };
+  });
+  recorder.start();
+  return { wav, stop };
+}
+
 export class Listener {
   /** `onClip` gets a promise of a WAV for each stretch of speech. `onLevel` gets how loud it is, 0 to 1. */
   constructor(onClip, onLevel = () => {}) {

@@ -9,9 +9,9 @@ from difflib import SequenceMatcher
 from . import charts, scenes
 from .asking import _DATA, _example, _items, _shape, _text
 from .game import SURE, Game, Part, Quarrel
-from .passage import scraps, without
+from .passage import fit, scraps, sentences, without
 from .samples import TECH, tech_diagram
-from .sarvam import ENGLISH, Sarvam, SarvamError
+from .sarvam import ENGLISH, MOST_BORROWED, Sarvam, SarvamError
 
 MOST_PARTS = 5
 MOST_IDEAS = 4  # One panel fewer than a story, because the argument gets the last one.
@@ -434,6 +434,13 @@ class Brain:
     async def speak(self, text: str, language: str = ENGLISH, friend: bool = False) -> bytes:
         return await self._sarvam.speak(text, language, friend=friend)
 
+    async def borrow(self, lines: list[str], sample: bytes, language: str = ENGLISH) -> bytes:
+        """The reader's own comic, read in the reader's own voice."""
+        text = fit(lines, MOST_BORROWED)
+        if language != ENGLISH:
+            text = fit(sentences(await self._sarvam.translate(text, ENGLISH, language)), MOST_BORROWED)
+        return await self._sarvam.borrow(text, sample, language)
+
     async def _ask(
         self, system: str, user: str, schema: dict, example: tuple[str, str], good=lambda answer: True
     ) -> dict:
@@ -848,6 +855,9 @@ class DemoBrain(Brain):
         return lines[turn] if turn < len(lines) else ""
 
     async def speak(self, text, language=ENGLISH, friend=False):
+        raise SarvamError("key", "needs a Sarvam key")
+
+    async def borrow(self, lines, sample, language=ENGLISH):
         raise SarvamError("key", "needs a Sarvam key")
 
     async def parts(self, lines, ideas=False):

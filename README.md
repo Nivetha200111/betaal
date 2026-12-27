@@ -39,6 +39,7 @@ There are no tests, scores to beat or streaks to lose.
 | **Token Factory** (Gemma 4) | Betaal's backup brain: takes over when Sarvam 105B is down or slow, or when its answers keep failing his checks |
 | **Sarvam Prism** | Tells a story from an idea, picks the kind of diagram, checks which way each yes/no arrow goes, works out which parts you told, and decides if your reason beats Betaal |
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
+| **Content Studio** (instant voice cloning) | Reads your finished comic in your own voice, in English or any of the 10 languages. The recording is used once and never saved |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |
 
 No image generator draws your comics. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks. Diagrams are drawn the same way, by [`charts.js`](app/static/charts.js). Betaal himself is 3D smoke, rendered ahead of time into short see-through loops, because it is too heavy to draw live on a phone. Betaal and King Vikram themselves come from one painting. The code cuts them out of it and [`ink.js`](app/static/ink.js) moves them: his hair, smoke, eyes and jaw.

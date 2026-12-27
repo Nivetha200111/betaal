@@ -682,3 +682,53 @@ async def test_a_photo_loses_the_torn_edge_of_the_next_page_but_never_a_poem(sur
             return dict.fromkeys(questions, sure)
 
     assert ("afraid of me" in await Brain(Scanner()).read_page("p.jpg", b"", "image/jpeg")) is kept
+
+
+def finished_comic(client):
+    game = start(client)
+    client.post(f"/api/passages/{game['id']}/tell", data={"text": "the wolf woke up"})
+    client.post(f"/api/passages/{game['id']}/done")
+    return game["id"]
+
+
+def lend(client, game_id, seconds=10.0, language="en-IN"):
+    return client.post(
+        f"/api/passages/{game_id}/my-voice", files={"clip": ("me.wav", wav(seconds), "audio/wav")}, data={"language": language}
+    )
+
+
+def test_a_finished_comic_is_read_in_the_readers_voice(live, monkeypatch):
+    asked = []
+
+    async def borrow(lines, sample, language):
+        asked.append((lines, len(sample), language))
+        return b"mp3"
+
+    live.brain.borrow = borrow
+    game_id = finished_comic(live)
+    reply = lend(live, game_id, language="ta-IN")
+    assert (reply.status_code, reply.content, reply.headers["content-type"]) == (200, b"mp3", "audio/mpeg")
+    assert asked[0][1:] == (320_044, "ta-IN") and all(asked[0][0])
+
+
+def test_a_borrowed_voice_needs_a_finished_comic_and_the_right_length(live):
+    assert lend(live, start(live)["id"]).status_code == 409
+    game_id = finished_comic(live)
+    assert lend(live, game_id, 3).status_code == 422 and lend(live, game_id, 16).status_code == 413
+    assert lend(live, game_id, language="fr-FR").status_code == 422
+    assert live.post(f"/api/passages/{game_id}/my-voice", files={"clip": b"x" * 200_000}).status_code == 415
+
+
+async def test_a_borrowed_voice_reads_whole_lines_and_translates_first():
+    class Voices:
+        async def translate(self, text, source, target):
+            assert (text, source, target) == ("The wolf woke. He went hunting.", "en-IN", "ta-IN")
+            return "ஓநாய் எழுந்தது. வேட்டைக்குப் போனது."
+
+        async def borrow(self, text, sample, language):
+            return text, sample, language
+
+    said = await Brain(Voices()).borrow(["The wolf woke", "He went hunting."], b"me", "ta-IN")
+    assert said == ("ஓநாய் எழுந்தது. வேட்டைக்குப் போனது.", b"me", "ta-IN")
+    long = await Brain(Voices()).borrow(["He walked on and on"] * 90, b"me")
+    assert len(long[0]) <= 1000 and long[0].endswith("on.")

@@ -1,7 +1,7 @@
 import { KING_DEFS, NIGHT_DEFS, betaal, king, wake } from "/static/cast.js";
 import { diagram, gapIn } from "/static/charts.js";
 import { DEFS, blank, esc, page, picture, sfx, single } from "/static/kit.js";
-import { Listener, hush, play, unlock } from "/static/audio.js";
+import { Listener, hush, play, record, unlock } from "/static/audio.js";
 import { TALES, blow, carrying, country, milestones, mist } from "/static/road.js";
 
 const $ = (q, root = document) => root.querySelector(q);
@@ -907,8 +907,9 @@ function finished() {
     <div class="sheet-wrap"><div class="comic slam">${sheet(result.chart, result.panels)}</div></div>
     <p class="note"><b>${esc(result.book)}, page ${result.page}</b>${result.walked}</p>
     <div class="row"><button class="ghost" id="share">${result.chart ? "Share my diagram" : "Share a panel"}</button><button class="ghost" id="send">Send to my club</button></div>
-    <button class="go">Keep reading</button>`,
+    ${hello.demo ? "" : '<button class="ghost wide" id="lend">Read it in my voice</button>'}<button class="go">Keep reading</button>`,
   );
+  if ($("#lend", s)) $("#lend", s).onclick = () => lend(s);
   s.classList.toggle("captioned", Boolean(result.chart) || result.panels.some((panel) => panel.cap)); // Keeps him off the words.
   // Drawn ahead of time, because phones only allow sharing right after a tap.
   const ready = new Promise((ok) => setTimeout(ok, 700)).then(poster);
@@ -916,6 +917,88 @@ function finished() {
   $("#share", s).onclick = (event) => busy(event.currentTarget, async () => share(await ready), "Inking...");
   $("#send", s).onclick = (event) => sendToClub(event.currentTarget, result.id);
   $(".go", s).onclick = () => (result.unnamed ? christen(s) : cover());
+}
+
+let sample = null; // The reader's own voice. It stays in this page's memory and goes when they close it.
+
+/** The finished comic, read out in the reader's own voice, in any language Betaal knows. */
+function lend(s) {
+  const names = Object.entries({ "en-IN": "English", ...hello.languages });
+  const sheet = popUp(
+    s,
+    `<div class="sheet lend" aria-label="Read it in my voice"><h2>${sample ? "In your voice" : "Lend me your voice"}</h2><p class="ask">Read this out loud, like you're telling a story:</p>
+    <blockquote>This is my own voice, and Betaal may borrow it to read my comic. The moon was up, the road was long, and a ghost kept whispering in my ear. "You're wrong," I told him, and walked on.</blockquote>
+    <label class="into">Read my comic in <select aria-label="Language to read it in">${names.map(([code, name]) => `<option value="${code}">${esc(name)}</option>`).join("")}</select></label>
+    <button class="go"></button><p class="fine">Only your own voice, please. The recording goes to Sarvam to make this reading. Betaal never saves it.</p>
+    <button class="ghost" id="redo">Record again</button><button class="link">Close</button></div>`,
+  );
+  const [go, language, redo] = [$(".go", sheet), $("select", sheet), $("#redo", sheet)];
+  const close = $(".link", sheet);
+  const readings = new Map();
+  let take = null;
+  const dress = () => {
+    sheet.classList.toggle("ready", Boolean(sample));
+    $("h2", sheet).textContent = sample ? "In your voice" : "Lend me your voice";
+    go.textContent = sample ? "Read my comic" : "Start recording";
+    go.classList.remove("red");
+  };
+  const reading = async () => {
+    if (!readings.has(language.value)) {
+      const body = form({ language: language.value });
+      body.append("clip", sample, "me.wav");
+      readings.set(language.value, await api(`passages/${result.id}/my-voice`, body, { raw: true }));
+    }
+    return readings.get(language.value).slice(0); // Playing a clip uses up its bytes.
+  };
+  go.onclick = async () => {
+    if (take) return take.stop();
+    await unlock();
+    hush();
+    if (!sample) {
+      try {
+        take = await record(14.5, (left) => (go.textContent = `● ${left}s. Tap to stop`));
+      } catch (error) {
+        console.warn(error);
+        return toast("I can't hear you. Allow the microphone, then try again.");
+      }
+      go.classList.add("red");
+      const wav = await take.wav.catch(() => null);
+      take = null;
+      if (!sheet.isConnected) return;
+      dress();
+      if (!wav || wav.size < 5 * 32000) return toast("I need a bit more than that. Read it all out loud.");
+      sample = wav;
+      dress();
+    }
+    await busy(
+      go,
+      async () => {
+        const bytes = await reading().catch((error) => {
+          if (error.stage === "borrow") sample = null; // Too noisy or too quiet, so the next tap records again.
+          throw error;
+        });
+        if (!sheet.isConnected) return;
+        go.textContent = "Reading...";
+        await play(bytes);
+      },
+      "Learning your voice...",
+    );
+    if (sheet.isConnected) dress();
+  };
+  language.onchange = hush;
+  redo.onclick = () => {
+    hush();
+    sample = null;
+    readings.clear();
+    dress();
+  };
+  close.onclick = () => {
+    take?.stop();
+    hush();
+    shut(s);
+  };
+  dress();
+  go.focus();
 }
 
 /** The first page of a new book is told, so now it needs its name. */

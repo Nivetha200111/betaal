@@ -191,6 +191,7 @@ def test_every_call_reports_its_price():
         "/speech-to-text": {"transcript": "ok"},
         "/text-to-speech": {"audios": [base64.b64encode(b"mp3").decode()]},
         "/translate": {"translated_text": "ok"},
+        "/voices/clone": {"audio_b64": base64.b64encode(b"mp3").decode()},
         "/v2/chat/completions": {
             "choices": [{"message": {"content": "{}"}}],
             "usage": {"prompt_tokens": 100_000, "completion_tokens": 40_000},
@@ -205,9 +206,10 @@ def test_every_call_reports_its_price():
         await client.translate("a" * 500, "auto", ENGLISH)
         await client.chat("s", "u", {}, ("q", "a"))
         await client.decide("text", {"a": "?"})
+        assert await client.borrow("a" * 500, b"RIFF") == b"mp3"
 
     call(lambda request: httpx.Response(200, json=replies[request.url.path]), use)
-    assert spent == [0.49, 2, 1, 2, 1]
+    assert spent == [0.49, 2, 1, 2, 1, 1]
 
 
 def test_a_failed_call_costs_nothing():

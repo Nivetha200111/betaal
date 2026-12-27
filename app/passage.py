@@ -97,6 +97,17 @@ def without(markdown: str, runs: list[range]) -> str:
     return "\n".join(line for at, line in enumerate(markdown.splitlines()) if at not in gone)
 
 
+def fit(lines: list[str], most: int) -> str:
+    """As many whole lines as fit, so nothing stops in the middle of a sentence."""
+    kept = ""
+    for line in lines:
+        line = line.strip() if line.strip()[-1:] in tuple(".!?।…\"'”’") else f"{line.strip()}."
+        if len(kept) + len(line) + 1 > most:
+            break
+        kept = f"{kept} {line}".strip()
+    return kept or " ".join(lines)[:most]
+
+
 def tidy(markdown: str) -> str:
     """Plain running text from Markdown: no tables, pictures, headings, page numbers or marks."""
     kept = []

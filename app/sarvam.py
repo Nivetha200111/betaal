@@ -45,6 +45,8 @@ PER_SECOND_HEARD = 0.49 / 60
 PER_SECOND_DICTATED = 0.5 / 60
 PER_CHARACTER_SPOKEN = 2 / 1000
 PER_CHARACTER_TRANSLATED = 2 / 1000
+PER_CHARACTER_BORROWED = 2 / 1000
+MOST_BORROWED = 1000  # Letters that voice cloning reads in one go.
 PER_PAGE_READ = 0.5
 PER_TOKEN_JUDGED = 4 / 1e6
 WAV_BYTES_PER_SECOND = 32_000
@@ -156,6 +158,27 @@ class Sarvam:
             return base64.b64decode(body["audios"][0])
         except (KeyError, IndexError, TypeError, ValueError) as error:
             raise SarvamError("speak", "reply had no audio") from error
+
+    async def borrow(self, text: str, sample: bytes, language: str = ENGLISH) -> bytes:
+        """The text read in the voice of a short recording, as MP3. The sample goes with the call, so no voice is ever saved."""
+        body = await self._send(
+            "borrow",
+            "POST",
+            "/voices/clone",
+            files={"ref_audio": ("me.wav", sample, "audio/wav")},
+            data={
+                "text": text[:MOST_BORROWED],
+                "language_code": language,
+                "output_audio_codec": "mp3",
+                "remove_background_noise": "true",
+            },
+            timeout=60,
+        )
+        self.spend(len(text[:MOST_BORROWED]) * PER_CHARACTER_BORROWED)
+        try:
+            return base64.b64decode(body["audio_b64"])
+        except (KeyError, TypeError, ValueError) as error:
+            raise SarvamError("borrow", "reply had no audio") from error
 
     async def translate(self, text: str, source: str, target: str) -> str:
         body = await self._send(

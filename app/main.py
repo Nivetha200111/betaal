@@ -20,7 +20,7 @@ from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
 from .game import RECAP_POINTS, Game, Recap, Shelf
 from .samples import TECH
-from .sarvam import ENGLISH, LANGUAGES, Sarvam, SarvamError
+from .sarvam import ENGLISH, LANGUAGES, WAV_BYTES_PER_SECOND, Sarvam, SarvamError
 
 STATIC = Path(__file__).parent / "static"
 MOST_GAPS = 2  # How many forgotten parts Betaal makes up before the page is finished.
@@ -33,6 +33,7 @@ TROUBLE = {
     "scan": "I couldn't read that page. Try a sharper photo, or paste the text.",
     "hear": "I didn't catch that. Say it again?",
     "speak": "I lost my voice for a second. Try again.",
+    "borrow": "I couldn't copy your voice from that. Try somewhere quieter, with only you talking.",
     "judge": "I lost track of the story. Say that bit again?",
     "translate": "I couldn't put that in your language. Try again.",
     "think": "My brain froze. Try again.",
@@ -380,6 +381,22 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         # The passage itself is no longer needed, so it goes now.
         game.lines, game.explained = [], {}
         return game.result()
+
+    @app.post("/api/passages/{game_id}/my-voice")
+    async def my_voice(game_id: str, clip: Annotated[UploadFile, File()], language: Annotated[str, Form()] = ENGLISH):
+        """The finished comic, read in the reader's own voice. The recording is used once and never written down."""
+        game = game_of(game_id)
+        language = language_of(language)
+        if not any(part.drawn for part in game.parts):
+            raise HTTPException(409, "Finish your comic first.")
+        sample = await clip.read(MAX_WAV_BYTES + 1)
+        check_wav(sample)
+        if len(sample) < 5 * WAV_BYTES_PER_SECOND:
+            raise HTTPException(422, "I need a bit more than that. Read it all out loud.")
+        if len(sample) > 15 * WAV_BYTES_PER_SECOND:
+            raise HTTPException(413, "That was too long. 15 seconds is plenty.")
+        budget.check()
+        return Response(await brain.borrow([part.text for part in game.parts], sample, language), media_type="audio/mpeg")
 
     @app.post("/api/today")
     async def today(clips: Annotated[list[UploadFile] | None, File()] = None, text: Typed = ""):

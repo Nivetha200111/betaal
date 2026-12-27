@@ -133,6 +133,15 @@ textarea { resize: none; }
 .sheet p { margin-top: -5px; font: 400 16px/1.4 var(--type); }
 .sheet .link { justify-self: center; margin-top: -6px; }
 .sheet .ghost { margin: 0 7px 10px 0; }
+.sheet.lend { gap: 11px; }
+.lend blockquote { margin: -4px 0 0; padding: 10px 12px; border-left: 5px solid var(--dry); background: rgb(255 255 255 / 0.45); font: 400 18px/1.45 var(--type); }
+.lend .into { display: flex; align-items: center; gap: 9px; font: 400 16px/1.2 var(--type); }
+.lend .into select { flex: 1; min-width: 0; min-height: 44px; padding: 2px 8px; border: 3px solid var(--ink); border-radius: 2px 5px 3px 4px; background: var(--gold); font: 400 17px/1.2 var(--type); }
+.lend .fine { margin-top: -2px; font-size: 14px; }
+.lend #redo { display: none; margin: 0; }
+.lend.ready #redo { display: block; }
+.lend.ready .ask, .lend.ready blockquote { display: none; }
+.ghost.wide { width: 100%; }
 .sheet.peek .scroll { max-height: 46vh; overflow-y: auto; font: 400 18px/1.5 var(--type); }
 
 /* read */
