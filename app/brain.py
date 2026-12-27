@@ -10,7 +10,17 @@ from . import charts, scenes
 from .asking import _DATA, _example, _items, _shape, _text
 from .game import SURE, Game, Part, Quarrel
 from .passage import fit, scraps, sentences, without
-from .samples import TECH, tech_diagram
+from .reader import Reader
+from .samples import (
+    STORY_TWO,
+    TECH,
+    TWO_EXPLAINED,
+    TWO_HEARD,
+    TWO_KEYS,
+    TWO_MADE_UP,
+    story_two,
+    tech_diagram,
+)
 from .sarvam import ENGLISH, MOST_BORROWED, Sarvam, SarvamError
 
 MOST_PARTS = 5
@@ -86,13 +96,14 @@ Keep it harmless. Never mention real people, gods, religion, politics, nationali
 {scenes.ASK} {_DATA}"""
 
 ARGUE = f"""You are Betaal, an ancient, smug, funny ghost who has hung upside down from a banyan tree for 900 years. In the old
-tale you ended every story with a riddle the king had to answer. A reader has just told you about something they read,
-and you refuse to believe the writer.
+tale you ended every story with a question the king had to answer. A reader has just told you about something they read.
 "point": the writer's main point, as a plain sentence of at most 14 words.
-"line": what you say to the reader, at most 20 words in 1 or 2 short sentences. Disagree with that point, using your own
-silly ghost life as proof. Under the joke there is one clear doubt, which someone who read the passage could answer.
-Talk to the reader the way a cheeky old uncle would. Never insult them, never mention gods, religion, politics, nationality
-or anyone's looks, and never state a made-up fact about the real world. {_DATA}"""
+"doubts": three different pairs of "answer" and "question".
+"answer": one reason or cause that the passage itself gives, in at most 14 words.
+"question": 8 to 20 easy words, an honest "but then why" that this answer settles. It sounds as if something in the passage
+doesn't add up. Name the real things in the passage, never "it" or "this" on its own. One question mark, clear the first time
+it is heard. No ghost jokes inside the question. Never ask for a fact, a name or a number, and never state a made-up fact.
+Never mention gods, religion, politics, nationality or anyone's looks. {_DATA}"""
 
 PRESS = f"""You are Betaal, an ancient, smug, funny ghost arguing with a reader about something they read.
 The reader agrees with the writer and you do not. They
@@ -109,20 +120,29 @@ on its own and agree with the writer. They may mix languages. If the English is 
 mention which language they speak.
 "who": one single emoji for what their reason is about. {_DATA}"""
 
-RIDDLE = f"""You are Betaal, an ancient, smug, funny ghost who has hung upside down from a banyan tree for 900 years. In the
-old tale you ended every story with a riddle, and the king had to answer. A reader has just told you a bit of a story.
-"riddle": one question of 6 to 14 easy words that a ten-year-old gets the first time they hear it. Nothing before it, and
-one question mark. It asks the reader to judge someone in this bit: who was braver, who was the bigger fool, or was he right or
-wrong to do it. Name the two they must choose between. There is no correct answer, and two people who read the same page could
-disagree.
-Never ask what happened, because the reader has just told you. Use only what is in the passage, and be fair about what each of
-them really did. If you know the book, never hint at anything that comes later. Never mention gods, religion, politics,
-nationality or anyone's looks. {_DATA}"""
+RIDDLE = f"""You are Betaal, an ancient, smug ghost. In the old tale you ended every story with a riddle about right and wrong,
+and the king had to answer. A reader has just told you a bit of a story.
+"riddles": three different riddles. Each is two short sentences, at most 28 easy words in all. The first says one thing a
+character really did in this bit, with their name. The second asks the reader what they would do, or whether that was right,
+so they have to think about their own life. It must be a question a friend could argue with you about.
+A ten-year-old gets it the first time they hear it. One question mark each, at the end. Be exact about who did what to whom.
+Never ask what happened, because the reader has just told you. If you know the book, never hint at anything that comes later.
+Never mention gods, religion, politics, nationality or anyone's looks. {_DATA}"""
+
+SLIP = f"""You are Betaal, a smug, forgetful ghost. A reader told you a true sentence about their book a while ago, and you remember
+it slightly wrong.
+"line": the same sentence with the answer to the question swapped for something wrong. Keep the same people and the rest of
+the words, and change only what the question asks about. The new thing must be the same sort of thing, plain and believable,
+but clearly not what happened. At most 16 words, a full sentence, never a question, and never saying "not" or "no".
+"scene": a panel that shows your wrong version. {scenes.ASK}
+Never mention gods, religion, politics, nationality or anyone's looks. {_DATA}"""
 
 SOLVED = f"""You are Betaal, an ancient, smug, funny ghost. You asked a reader a riddle about a story, and they gave their
 opinion. There is no right answer, so they win for having one.
 "line": show you understood who they picked and why, naming someone from your riddle, then grumble that you would have said
-something else. At most 20 words, to the reader, playful, never rude. Never tell them what happens later in the story.
+something else. If "they once told you" holds an opinion that clearly fits or clashes with this one, tease them about it instead
+of grumbling, and repeat it in their own words, never changed. Otherwise never mention it. At most 24 words, to the reader, playful, never rude. Never tell them what happens
+later in the story.
 "short": the reader's opinion as a full sentence of 3 to 7 everyday words. It is printed on the last panel, so it must make
 sense on its own. They may mix languages. If the English is garbled, work out what they meant, and never mention which language
 they speak.
@@ -131,9 +151,13 @@ they speak.
 # Said when nobody wins, so there is nothing to ask a model.
 DRAW = "We'll call it a draw. I'll be thinking about this for another 900 years."
 GLOAT = "Ha! 900 years up a tree, and still right about everything."
-WELL = "Well? Pick one! The king always had an opinion."
+WELL = "Well? What do YOU think? The king always had an opinion."
 SHRUG = "Can't decide? Fine. I've been thinking about it for 900 years too."
 SPARE = "I trust nobody, and I've been dead for 900 years. So who in this story would you trust with a secret?"
+DOUBT = "I say the writer made it all up! What on that page would you show me to prove me wrong?"
+HUFFS = ("I don't buy it, {}.", "Hmph. Explain this, {}.", "Ha! Here's what bothers me, {}.", "Not so fast, {}.")
+FAIR = 0.5
+MUST = {"clear", "true", "known"}  # A question that fails one of these is never asked. The rest only help to choose.
 HUSH = "Not a word? In the old tale, a king who kept quiet lost his head!"
 
 # Who barges into Betaal's version. Picked here, so the joke is always wrong, varied and safe.
@@ -164,17 +188,33 @@ TORN = {
     "so that they don't make sense when read in order?"
 }
 REASON = {"reason": "Does the reader's answer give a reason or an example, rather than only saying yes, no or you're wrong?"}
+AGREES = {"agrees": "Does the reader only agree with the ghost, or say his wrong version is right?"}
+RELATED = {"related": "Are these two about the same kind of right and wrong, so that one could be used to tease someone about the other?"}
 OPINION = {
-    "opinion": "Does the reader's answer to the riddle give an opinion, such as picking someone, blaming someone or "
-    "defending someone?"
+    "opinion": "Does the reader's answer to the riddle give an opinion, such as yes or no, picking someone, blaming someone, "
+    "defending someone or saying what they would do?"
+}
+# Betaal thinks up a few questions, and the one the judge is surest about is the one he asks.
+FAIR_RIDDLE = {
+    "clear": "Would a ten-year-old understand at once what this question is asking them to decide?",
+    "open": "Could two people who read this page honestly disagree about the answer?",
+}
+TRUE = {"true": "Going by the page, did this really happen, to these people?"}
+FAIR_DOUBT = {
+    "clear": "Is it clear what this question is asking, to someone who has just read the page?",
+    "known": "Does the page itself give a reason that answers this question?",
+    "why": "Does this question need a reason as its answer, and not just a name, a number or a yes?",
+    "sound": "Is everything this question takes for granted also true on the page?",
+    "twist": "Does this question point out something that seems not to add up at first?",
 }
 SENTENCE = {"type": "string", "minLength": 20}  # The model likes to leave fields blank if it can.
 EXPLAIN_SHAPE = _shape(text=SENTENCE, word=str, means=str)
 WHY_SHAPE = _shape(text=SENTENCE)
 RETELL_SHAPE = _shape(lines=[_shape(part=int, line=str, scene=scenes.SCHEMA)])
-ARGUE_SHAPE = _shape(point=SENTENCE, line=SENTENCE)
-RIDDLE_SHAPE = _shape(riddle=SENTENCE)
+ARGUE_SHAPE = _shape(point=SENTENCE, doubts=[_shape(answer=SENTENCE, question=SENTENCE)])
+RIDDLE_SHAPE = _shape(riddles=[SENTENCE])
 PRESS_SHAPE = _shape(line=SENTENCE)
+SLIP_SHAPE = _shape(line=SENTENCE, scene=scenes.SCHEMA)
 YIELD_SHAPE = _shape(line=SENTENCE, short=str, who=str)
 STRIP_SHAPE = _shape(strip=[_shape(caption=str, scene=scenes.SCHEMA)])
 
@@ -239,7 +279,14 @@ TWIST_EXAMPLE = _example(
 ARGUE_EXAMPLE = _example(
     f"<passage>{_CACTUS}</passage>\n<telling>he says dont water it so much, just leave it</telling>",
     point="The best way to care for a cactus is to neglect it.",
-    line="Neglect it? Everyone's neglected me for 900 years, and I haven't grown a single flower!",
+    doubts=[
+        {"answer": "Roots left in wet soil soon rot.",
+         "question": "If a cactus lives by drinking water, how can giving it more water hurt the cactus?"},
+        {"answer": "The forgotten cactus was the only one to flower.",
+         "question": "If nobody looked after that cactus for a year, how can you say it was better off?"},
+        {"answer": "People water it too often.",
+         "question": "If people love their cactus and care for it every day, why does the cactus still die?"},
+    ],
 )
 PRESS_EXAMPLE = _example(
     json.dumps({
@@ -251,7 +298,16 @@ PRESS_EXAMPLE = _example(
 )
 RIDDLE_EXAMPLE = _example(
     f"<passage>{_CAT}</passage>\n<telling>the cat was angry because the baby took its cushion so it pulled it back</telling>",
-    riddle="So who is the bigger thief, the baby or the cat?",
+    riddles=[
+        "The cat took back its cushion with the baby still on it. Is it fair to take your own things back like that?",
+        "The baby took the cat's cushion. If someone too small to know better takes your things, would you be angry?",
+        "The cat sulked all day before doing anything. When someone upsets you, do you speak up or wait?",
+    ],
+)
+SLIP_EXAMPLE = _example(
+    json.dumps({"true": "The baby took the cat's cushion.", "question": "What did the baby take from the cat?"}),
+    line="The baby took the cat's supper.",
+    scene=_scene("room", ["👶", "🐟"], "YOINK!", "", "happy"),
 )
 SOLVED_EXAMPLE = _example(
     json.dumps({
@@ -361,11 +417,27 @@ def _echoes(example: tuple[str, str], answer: dict) -> bool:
     return any(SequenceMatcher(None, one, two).ratio() > 0.75 for one in shown for two in said)
 
 
-def _riddles(answer: dict) -> bool:
-    """One question he can say in a breath, and nothing about gods."""
-    riddle = _spoken(answer, "riddle")
-    tidy = riddle.endswith("?") and riddle.count("?") == 1 and len(riddle.split()) <= 20
-    return tidy and not re.search(r"\bgod", riddle, re.I) and not _echoes(RIDDLE_EXAMPLE, answer)
+def _questions(answer: dict, key: str, system: str, example: tuple[str, str]) -> list[str]:
+    """The questions he could say in a breath: one question mark, nothing about gods, nothing copied from the example."""
+    words = lambda one: one.get("question") if isinstance(one, dict) else one  # noqa: E731
+    found = answer.get(key)
+    shown = [words(one).lower() for one in json.loads(example[1])[key]]
+    good = []
+    for one in found if isinstance(found, list) else []:
+        line = _spoken({"line": words(one)})
+        tidy = line.endswith("?") and line.count("?") == 1 and 6 <= len(line.split()) <= 34
+        copied = any(SequenceMatcher(None, line.lower(), other).ratio() > 0.75 for other in shown)
+        if tidy and not copied and not re.search(r"\bgod", line, re.I) and not _parrots(system, {"line": line}):
+            good.append(line)
+    return good[:4]
+
+
+def _slips(answer: dict, truth: str) -> bool:
+    """A statement close to the truth, but not the same."""
+    line = _spoken(answer)
+    alike = SequenceMatcher(None, line.lower().rstrip("."), truth.lower().rstrip(".")).ratio()
+    drawn = isinstance(answer.get("scene"), dict) and bool(answer["scene"].get("who"))
+    return drawn and "?" not in line and 2 < len(line.split()) <= 20 and 0.3 < alike < 0.97 and not _echoes(SLIP_EXAMPLE, answer)
 
 
 def _parrots(system: str, answer: dict) -> bool:
@@ -457,7 +529,7 @@ class Brain:
 
     async def kind(self, lines: list[str]) -> tuple[bool, bool, str]:
         """Whether a passage is about ideas, whether it is too serious to joke about, and which diagram suits it, if any."""
-        if lines == SAMPLE:
+        if lines in (SAMPLE, STORY_TWO):
             return False, False, ""
         if lines == TECH:
             return True, False, "steps"
@@ -503,6 +575,8 @@ class Brain:
     async def parts(self, lines: list[str], ideas: bool = False) -> tuple[str, list[Part]]:
         if lines == SAMPLE:
             return SAMPLE_TITLE, sample_parts()
+        if lines == STORY_TWO:
+            return SAMPLE_TITLE, story_two()
         count = max(FEWEST_PARTS, min(MOST_IDEAS if ideas else MOST_PARTS, len(lines)))
         answer = await self._ask(
             f"{IDEAS if ideas else PARTS}\nGive exactly {count} parts.",
@@ -531,9 +605,15 @@ class Brain:
             part.scene = {**part.scene, "say": "", "cap": part.gist or part.text}
         return _text(answer.get("title"), 60) or "Untitled", found
 
-    async def explain(self, line: str, passage: str) -> dict:
+    async def explain(self, line: str, passage: str, reader: Reader | None = None) -> dict:
+        """What a line means, told to this reader: simply if they ask a lot, and without going over words they know by now."""
+        reader = reader or Reader()
+        known = [word for word in reader.knows if word.lower() in line.lower()]
+        more = f'\nThey know these words by now, so never pick one as "word": {", ".join(known)}.' if known else ""
+        if reader.simple:
+            more += "\nThey find this book hard. Use the easiest words you can, and compare it to something from everyday life."
         answer = await self._ask(
-            EXPLAIN,
+            EXPLAIN + more,
             f"<passage>{passage[:5000]}</passage>\n<line>{line}</line>\nWhat does that line mean?",
             EXPLAIN_SHAPE,
             EXPLAIN_EXAMPLE,
@@ -542,9 +622,11 @@ class Brain:
         if not _explains(line, answer):
             raise SarvamError("think", "no explanation")
         text, word, means = _text(answer["text"], 320), _text(answer["word"], 40), _text(answer.get("means"), 60)
-        return {"text": text, "word": word if means else "", "means": means if word else ""}
+        if not means or word.lower() in (one.lower() for one in reader.knows):
+            word = means = ""
+        return {"text": text, "word": word, "means": means if word else ""}
 
-    async def reason(self, line: str, passage: str) -> dict:
+    async def reason(self, line: str, passage: str, reader: Reader | None = None) -> dict:
         asked = f"<passage>{passage[:5000]}</passage>\n<line>{line}</line>\nWhy does that line matter?"
         calm = lambda found: not _spoils(_text(found.get("text"), 320), passage)  # noqa: E731
         answer = await self._ask(WHY, asked, WHY_SHAPE, WHY_EXAMPLE, calm)
@@ -583,7 +665,12 @@ class Brain:
     async def right(self, said: str, part: Part, page: str) -> bool:
         """Whether the reader's answer about one part is right. The judge sees the question, or a short answer means nothing."""
         state = f"Page: {page[:MOST_PAGE]}\n\nQuestion: {part.ask}\nRight answer: {part.text}\nReader's answer: {said}"
-        return max((await self._sarvam.decide(state, RIGHT)).values()) >= SURE
+        if not part.wrong:
+            return max((await self._sarvam.decide(state, RIGHT)).values()) >= SURE
+        # He has just claimed something wrong, so "yes, that's right" must never count as putting him right.
+        claim = f'A ghost claimed: "{part.wrong["line"]}" The truth: {part.text}\nThe reader replied to the ghost: {said}'
+        sure, agrees = await asyncio.gather(self._sarvam.decide(state, RIGHT), self._sarvam.decide(claim, AGREES))
+        return max(sure.values()) >= SURE and agrees["agrees"] < SURE
 
     async def make_up(self, game: Game, wanted: list[int]) -> None:
         """Fill the forgotten parts with Betaal's own version."""
@@ -616,27 +703,56 @@ class Brain:
             others = [one for one in scene["who"] if one not in (GUESTS[guest], "💬", "😂")]
             game.parts[i].wrong = {"line": line, "scene": {**scene, "who": [GUESTS[guest], *others][:2]}}
 
+    async def slip(self, game: Game, i: int, when: str) -> None:
+        """Remember one panel of an old page wrongly, in a way only someone who remembers the book would catch."""
+        part, seen = game.parts[i], " ".join(one.text for one in game.parts)
+        asked = json.dumps({"true": part.text, "question": part.ask}, ensure_ascii=False)
+        wrong = lambda found: _slips(found, part.text)  # noqa: E731
+        try:
+            answer = await self._ask(SLIP, asked, SLIP_SHAPE, SLIP_EXAMPLE, wrong)
+            line = _spoken(answer)
+            state = f"What happened: {seen}\n\nClaim: {line}"
+            if not wrong(answer) or (await self._sarvam.decide(state, TRUE))["true"] >= FAIR:
+                raise SarvamError("think", "remembered it right")
+        except SarvamError as error:
+            if error.stage != "think":
+                raise
+            return await self.make_up(game, [i])  # His usual nonsense is at least sure to be wrong.
+        part.wrong = {"line": remembered(line, when, game.reader), "scene": scenes.clean(answer.get("scene"))}
+
     async def argue(self, game: Game) -> Quarrel:
         """Betaal refuses to believe the writer. After a story, he asks a riddle instead."""
         asked = f"<passage>{' '.join(game.lines)[:5000]}</passage>\n<telling>{game.telling[:2000]}</telling>"
-        if not game.ideas:
-            try:
-                answer = await self._ask(RIDDLE, asked, RIDDLE_SHAPE, RIDDLE_EXAMPLE, _riddles)
-            except SarvamError as error:
-                if "JSON" not in str(error):
-                    raise
-                answer = {}
-            riddle = _spoken(answer, "riddle") if _riddles(answer) and not _parrots(RIDDLE, answer) else SPARE
-            return Quarrel(riddle, [riddle], riddle=True)
-        answer = await self._ask(
-            ARGUE, asked, ARGUE_SHAPE, ARGUE_EXAMPLE, lambda found: len(_spoken(found)) > 15
-        )
-        line = _spoken(answer)
-        if not line or _parrots(ARGUE, answer):
-            raise SarvamError("think", "nothing to argue about")
+        story = not game.ideas
+        key, system, example = ("riddles", RIDDLE, RIDDLE_EXAMPLE) if story else ("doubts", ARGUE, ARGUE_EXAMPLE)
+        questions = lambda found: _questions(found, key, system, example)  # noqa: E731
+        try:
+            answer = await self._ask(system, asked, RIDDLE_SHAPE if story else ARGUE_SHAPE, example, lambda found: bool(questions(found)))
+        except SarvamError as error:
+            if "JSON" not in str(error):
+                raise
+            answer = {}
+        best = await self._fairest(questions(answer), " ".join(game.lines), FAIR_RIDDLE if story else FAIR_DOUBT)
+        if story:
+            return Quarrel(best or SPARE, [best or SPARE], riddle=True)
+        line = f"{random.choice(HUFFS).format(game.reader.king)} {best}" if best else DOUBT
         return Quarrel(_text(answer.get("point"), 160) or game.parts[0].text, [line])
 
-    async def answer(self, quarrel: Quarrel, said: str) -> None:
+    async def _fairest(self, questions: list[str], page: str, tests: dict[str, str]) -> str:
+        """The question that is clearest and truest to the page, or nothing if none of them is good enough."""
+        async def weigh(question: str) -> float:
+            page_ = f"Page: {page[:MOST_PAGE]}\n\n"
+            asked = [self._sarvam.decide(f"{page_}Question: {question}", tests)]
+            if tests is FAIR_RIDDLE:  # What a riddle says happened is checked on its own, or the opinion after it muddles the judge.
+                asked.append(self._sarvam.decide(f"{page_}Claim: {sentences(question)[0]}", TRUE))
+            sure = {name: chance for found in await asyncio.gather(*asked) for name, chance in found.items()}
+            return sum(sure.values()) if all(sure[name] >= FAIR for name in MUST & sure.keys()) else 0
+
+        weights = await asyncio.gather(*(weigh(one) for one in questions))
+        sure, best = max(zip(weights, questions, strict=True), default=(0, ""))
+        return best if sure else ""
+
+    async def answer(self, quarrel: Quarrel, said: str, reader: Reader | None = None) -> None:
         """Weigh the reader's answer. A real reason wins, in any language. Two tries without one is a draw."""
         quarrel.tries += 1
         try:
@@ -644,7 +760,7 @@ class Brain:
         except SarvamError:
             english = said
         if quarrel.riddle:
-            return await self._solve(quarrel, said, english)
+            return await self._solve(quarrel, said, english, reader or Reader())
         talk = [f'Betaal does not believe that "{quarrel.point}" He said: "{quarrel.lines[-1]}" The reader answered: "{one}"'
                 for one in {said, english}]  # fmt: skip
         found = await asyncio.gather(*(self._sarvam.decide(one, REASON) for one in talk))
@@ -670,7 +786,7 @@ class Brain:
         caption = _spoken(answer, "short", 60) or "The reader wins!"
         quarrel.end("won", _spoken(answer) or "Fine. You win. This once.", {**drawn, "cap": caption})
 
-    async def _solve(self, quarrel: Quarrel, said: str, english: str) -> None:
+    async def _solve(self, quarrel: Quarrel, said: str, english: str, reader: Reader) -> None:
         """A riddle has no right answer. Any opinion wins, and it becomes the last panel."""
         talk = [f'Betaal asked: "{quarrel.point}" The reader answered: "{one}"' for one in {said, english}]
         found = await asyncio.gather(*(self._sarvam.decide(one, OPINION) for one in talk))
@@ -681,6 +797,12 @@ class Brain:
         told = {"your riddle": quarrel.point, "the reader said": said}
         if english != said:
             told["in rough English"] = english
+        if reader.views:
+            pairs = [f"Now: {quarrel.point} {english}\nBefore: {view}" for view in reader.views]
+            near = await asyncio.gather(*(self._sarvam.decide(pair, RELATED) for pair in pairs))
+            sure, view = max(zip((one["related"] for one in near), reader.views, strict=True))
+            if sure >= SURE:
+                told["they once told you"] = view
         try:
             answer = await self._ask(
                 SOLVED,
@@ -715,6 +837,14 @@ class Brain:
         if not found:
             raise SarvamError("think", "no strip")
         return found
+
+
+def remembered(line: str, when: str, reader: Reader) -> str:
+    """How he brings up something from an old page, so it sounds like a memory and not like news."""
+    start = f"{reader.name}, " if reader.name else ""
+    time = {"just now": "just now", "yesterday": "yesterday"}.get(when, "the other day")
+    opening = f"{start}{time} you told me this:" if start else f"{time[0].upper()}{time[1:]} you told me this:"
+    return f"{opening} {line.rstrip('.!')}. Right?"
 
 
 def _talk(point: str, yours: str, theirs: str, english: str) -> dict:
@@ -832,7 +962,7 @@ class DemoBrain(Brain):
 
     def __init__(self, delay: float = 0.35):
         self._delay = delay
-        self._tech = False
+        self._tech = self._two = False
 
     async def close(self):
         pass
@@ -844,12 +974,14 @@ class DemoBrain(Brain):
         raise SarvamError("key", "needs a Sarvam key")
 
     async def kind(self, lines):
-        self._tech = lines == TECH  # It can't hear, so it has to remember which sample is open.
+        self._tech, self._two = lines == TECH, lines == STORY_TWO  # It can't hear, so it has to remember which sample is open.
         return await super().kind(lines)
 
     async def hear(self, wav, what, turn=0, names=None):
         await self._wait()
-        lines = self.TECH_HEARD if self._tech and what == "tell" else self.HEARD[what]
+        lines = self.HEARD[what]
+        if what == "tell" and (self._tech or self._two):
+            lines = self.TECH_HEARD if self._tech else TWO_HEARD
         if self._tech and what == "fix":
             return "Because computers find each other by IP address, a number."
         return lines[turn] if turn < len(lines) else ""
@@ -862,20 +994,22 @@ class DemoBrain(Brain):
 
     async def parts(self, lines, ideas=False):
         await self._wait()
-        if lines != SAMPLE:
+        if lines not in (SAMPLE, STORY_TWO):
             raise SarvamError("key", "needs a Sarvam key")
-        return SAMPLE_TITLE, sample_parts()
+        return SAMPLE_TITLE, sample_parts() if lines == SAMPLE else story_two()
 
-    async def explain(self, line, passage):
+    async def explain(self, line, passage, reader=None):
         await self._wait()
         text, word, means, _ = self._entry(line)
         return {"text": text, "word": word, "means": means}
 
-    async def reason(self, line, passage):
+    async def reason(self, line, passage, reader=None):
         await self._wait()
         return {"text": self._entry(line)[3], "word": "", "means": ""}
 
     def _entry(self, line):
+        if line in STORY_TWO:
+            return TWO_EXPLAINED[STORY_TWO.index(line)]
         return self.TECH_EXPLAINED[TECH.index(line)] if line in TECH else self.EXPLAINED[SAMPLE.index(line)]
 
     async def translate(self, text, language):
@@ -890,6 +1024,7 @@ class DemoBrain(Brain):
     async def judge(self, telling, parts, latest="", page=""):
         known = {part.text: key for part, key in zip(sample_parts(), self.KEYS, strict=True)}
         known |= {part.text: key for part, key in zip(tech_diagram()[1], self.TECH_KEYS, strict=True)}
+        known |= {part.text: key for part, key in zip(story_two(), TWO_KEYS, strict=True)}
         return {
             i: 0.95 if re.search(rf"\b({known.get(part.text, '(?!)')})\b", telling.lower()) else 0.05
             for i, part in parts.items()
@@ -898,7 +1033,7 @@ class DemoBrain(Brain):
     async def make_up(self, game, wanted):
         await self._wait()
         for i in wanted:
-            line, scene = self.MADE_UP[i]
+            line, scene = (TWO_MADE_UP if game.lines == STORY_TWO else self.MADE_UP)[i]
             if game.ideas:
                 line, who = self.TECH_MADE_UP[i]
                 scene = {"place": "burst", "who": who, "sound": "TA-DA!", "mood": "happy"}
@@ -915,7 +1050,20 @@ class DemoBrain(Brain):
         line = "Why ask a phone book? In my day I shouted from my tree, and everyone heard me just fine!"
         return Quarrel(game.parts[2].text, [line])
 
-    async def answer(self, quarrel, said):
+    SLIPS = {
+        "Father Wolf woke up from his rest.": ("Father Wolf slept through the whole evening", ["🐺", "💤"]),
+        "Mother Wolf was lying with her four cubs.": ("Mother Wolf was lying with her nine cubs", ["🐺", "🐶"]),
+        "Father Wolf said it was time to hunt.": ("Father Wolf said it was time to go fishing", ["🐺", "🎣"]),
+        "Tabaqui the jackal came to the cave.": ("Shere Khan the tiger came to the cave", ["🐯"]),
+        "The wolves despise Tabaqui because he makes mischief.": ("The wolves love Tabaqui because he tells good jokes", ["🐺", "🦊"]),
+    }
+
+    async def slip(self, game, i, when):
+        await self._wait()
+        line, who = self.SLIPS.get(game.parts[i].text) or ("A penguin did the whole thing", ["🐧"])
+        game.parts[i].wrong = {"line": remembered(line, when, game.reader), "scene": scenes.clean({"place": "cave", "who": who})}
+
+    async def answer(self, quarrel, said, reader=None):
         await self._wait()
         quarrel.tries += 1
         if quarrel.riddle:

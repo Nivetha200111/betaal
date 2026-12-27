@@ -201,9 +201,9 @@ def test_one_visitor_cannot_spend_everyone_elses_credits(monkeypatch):
     budget = Budget(daily=100, each=1)
 
     class Pricey(DemoBrain):
-        async def explain(self, line, context):
+        async def explain(self, line, context, reader=None):
             budget.spend(1)
-            return await super().explain(line, context)
+            return await super().explain(line, context, reader)
 
     with TestClient(create_app(Pricey(delay=0), Clubs(), budget)) as client:
         game = start(client)
@@ -288,7 +288,7 @@ def idea(client, text=IDEA):
 
 
 def test_ideas_end_in_an_argument(live, monkeypatch):
-    async def answer(quarrel, said):
+    async def answer(quarrel, said, reader):
         quarrel.tries += 1
         if "because" in said:
             quarrel.end("won", "Fine. You win.", {"cap": "Salt wakes food up."})
@@ -732,3 +732,26 @@ async def test_a_borrowed_voice_reads_whole_lines_and_translates_first():
     assert said == ("ஓநாய் எழுந்தது. வேட்டைக்குப் போனது.", b"me", "ta-IN")
     long = await Brain(Voices()).borrow(["He walked on and on"] * 90, b"me")
     assert len(long[0]) <= 1000 and long[0].endswith("on.")
+
+
+def test_an_old_page_comes_back_with_one_panel_wrong(demo):
+    parts = [{"text": "Father Wolf woke up from his rest.", "ask": "Who woke up?"},
+             {"text": "Father Wolf said it was time to hunt.", "ask": "What did Father Wolf want to do?"}]  # fmt: skip
+    asked = demo.post("/api/recalls", json={"title": "The Jungle Book", "parts": parts, "part": 1, "mind": '{"name": "Maya"}'}).json()
+    assert asked["line"].startswith("Maya, yesterday") and "fishing" in asked["line"] and asked["scene"]["who"]
+    at = f"/api/passages/{asked['id']}"
+    assert not demo.post(f"{at}/fix/1", data={"text": "yes"}).json()["right"]
+    assert demo.post(f"{at}/fix/1", data={"text": "no, to hunt"}).json()["right"]
+    assert demo.post("/api/recalls", json={"parts": parts, "part": 5}).status_code == 404
+    assert demo.post("/api/recalls", json={"parts": [], "part": 0}).status_code == 422
+
+
+def test_the_second_sample_page_plays_through(demo):
+    game = demo.post("/api/passages", data={"sample": "story2", "mind": "not json"}).json()
+    at = f"/api/passages/{game['id']}"
+    demo.post(f"{at}/tell", data={"text": "he found a bone"})
+    gaps = demo.post(f"{at}/finish").json()["gaps"]
+    assert game["title"] == "The Jungle Book" and [gap["part"] for gap in gaps] == [0, 2]
+    assert demo.post(f"{at}/explain", json={"line": 4}).json()["word"] == "spitefully"
+    page = demo.post(f"{at}/done").json()
+    assert [part["kept"] for part in page["parts"]] == [False, True, False, False, False]

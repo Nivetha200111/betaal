@@ -483,3 +483,31 @@ body:has(.sheet) #toast { top: calc(18px + env(safe-area-inset-top)); bottom: au
   #cover .way #now b { display: block; white-space: nowrap; text-overflow: ellipsis; }
   #cover .way #now small { white-space: nowrap; font-size: clamp(11px,3.4vw,13px); }
 }
+
+/* ---------- the reader ---------- */
+#me h2 { margin-top: 6px; font: 400 24px/1.1 Bangers, sans-serif; letter-spacing: 0.03em; color: var(--dry); }
+#me p, #me li { font: 400 16px/1.4 var(--type); }
+#me .count { display: flex; align-items: baseline; gap: 7px; }
+#me .count b { font: 400 34px/1 Bangers, sans-serif; color: var(--dry); }
+#me .count b + b, #me .count b:nth-of-type(2) { margin-left: 14px; }
+#me ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#me li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 12px; border: 3px solid var(--ink); border-radius: 3px 6px 4px 5px / 5px 3px 6px 3px; background: var(--note); }
+#me li span { flex: 1; min-width: 0; padding: 6px 0; overflow-wrap: anywhere; }
+#me li b { font-weight: 400; color: var(--dry); }
+#me .fine { font-size: 14px; }
+#me .who { display: flex; flex-wrap: wrap; gap: 9px; }
+#me .who .btn { padding-inline: 15px; }
+#me .who .on { background: var(--gold); }
+#me #forget { justify-self: start; padding-left: 0; }
+figcaption .link { display: block; padding-left: 0; }
+.recall #peek { display: none; }
+:where(#read .paper) { position: relative; } /* No weight, so the desktop page keeps its own place. */
+#read .more { display: none; position: absolute; z-index: 2; right: 10px; bottom: -13px; min-height: 34px; padding: 5px 13px 2px; border: 2.5px solid var(--ink); border-radius: 3px 5px 2px 6px / 5px 3px 6px 2px; background: var(--gold); font: 400 16px/1 Bangers, sans-serif; letter-spacing: 0.04em; }
+#read .paper.on .more { display: block; }
+@media (min-width: 900px) {
+  #me > .in { flex-direction: row; gap: 72px; padding-top: 14px; }
+  #me > .in > .in { flex: 1; min-width: 0; }
+  #me p, #me li { font-size: 19px; }
+  #me .fine { font-size: 16px; }
+}
+#cover #to-me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

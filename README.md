@@ -18,13 +18,16 @@ Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 1. **Read.** Scan a page of your book, paste a link to a blog or article, or drop in a PDF or text file. Lost? Tap any line to hear it, get it in plain words, ask "But why?", or get it in one of ten Indian languages.
 2. **Tell.** Say what happened in your own words, in any mix of languages. Your voice scribbles in the blank panel, and each moment gets drawn when you pause.
 3. **Argue.** Skipped a bit? Betaal draws his own ridiculous version. Shout "No, Betaal!" and tell him what really happened, or just ask.
-4. **Win.** Essays, articles and other non-fiction are drawn as ideas instead of scenes. Then Betaal refuses to believe the writer: "Sleep helps? I've slept upside down for centuries and still forgot where I hung my teeth!" Give him one good reason, out loud, in any language, and he has to give in. How it ended becomes the last panel. He doesn't joke about real tragedies, medical advice, politics or religion.
-5. **Answer the riddle.** In the old tales, Betaal ends every story with a riddle, and so does he here: "Who is being rude here, the jackal or the wolves?" There's no right answer. Give him your opinion and it becomes the last panel, or keep quiet and hear what happened to kings who did.
+4. **Win.** Essays, articles and other non-fiction are drawn as ideas instead of scenes. Then Betaal finds something that doesn't seem to add up: "If rivers carry water back to the sea, why doesn't the sea just overflow?" Give him one good reason, out loud, in any language, and he has to give in. How it ended becomes the last panel.
+5. **Answer the riddle.** In the old tales, Betaal ends every story with a riddle about right and wrong, and so does he here: "Tabaqui wished the wolves good luck, though they despise him. Is it kind to wish luck to someone who dislikes you?" There's no right answer. Your opinion becomes the last panel, or keep quiet and hear what happened to kings who did.
 6. **Walk the night road.** You're King Vikram, carrying Betaal from his tree to the yogi's fire. Every page you tell is one of 25 steps. Leave him for three days and he flies back to his tree. One page fetches him again, right where you left off, and your comics are always safe.
 7. **See how it works.** Learning something technical? Pieces that explain things become diagrams instead: flowcharts with yes/no turns, loops, side-by-side comparisons, parts of a thing, and bar charts. Every box starts blank and fills in as you explain it out loud. A bar only gets drawn if its number is really in the text.
-8. **Pick it back up.** Every book on your shelf has its own comic, with the story so far in your own words.
+8. **Pick it back up.** Every book on your shelf has its own comic, with the story so far, in order.
 9. **One minute a day.** Say what you read today and get a three-panel strip.
-10. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
+10. **Still remember yesterday?** Pages come back after a day, then three, then a week, with one panel wrong: "Yesterday you told me Father Wolf said it was time to sleep. Right?" Put him straight and the real panel returns.
+11. **He gets to know you.** Everyone who reads on your phone has their own profile, books and night road. Betaal notices what you skip and asks about that first, doesn't explain the same word twice, starts in the language you prefer, and brings up what you argued before. You can see everything he remembers and make him forget any of it. It stays on your phone.
+12. **Hear it in your own voice.** Lend Betaal 14 seconds of your voice and he'll read your finished comic with it, in English or any of the ten languages. The recording is never saved.
+13. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
 
 There are no tests, scores to beat or streaks to lose.
 

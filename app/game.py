@@ -5,6 +5,9 @@ import secrets
 import time
 from dataclasses import dataclass, field
 
+from .passage import fit
+from .reader import Reader, kind_of
+
 PART_POINTS = 10
 FIX_POINTS = 5
 RECAP_POINTS = 10
@@ -74,6 +77,7 @@ class Game(Item):
     chart: dict | None = None
     heard: list[str] = field(default_factory=list)
     explained: dict = field(default_factory=dict)
+    reader: Reader = field(default_factory=Reader)
 
     @property
     def telling(self) -> str:
@@ -82,6 +86,12 @@ class Game(Item):
     @property
     def missing(self) -> dict[int, Part]:
         return {i: part for i, part in enumerate(self.parts) if not part.drawn}
+
+    def gaps(self, most: int) -> list[int]:
+        """Which skipped parts to ask about: first the kinds of things this reader tends to skip, then in story order."""
+        weak = {kind: i for i, kind in enumerate(self.reader.misses)}
+        ranked = sorted(self.missing, key=lambda i: (weak.get(kind_of(self.parts[i].ask), len(weak)), i))
+        return sorted(ranked[:most])
 
     def tell(self, chances: dict[int, float]) -> list[int]:
         """Mark the parts the judge is sure about. Returns the new ones."""
@@ -112,8 +122,11 @@ class Game(Item):
         ended = self.quarrel.ended if self.quarrel else ""
         if ended:
             panels.append(self.quarrel.scene)
+        parts = [{"text": part.text, "ask": part.ask, "kind": kind_of(part.ask), "kept": part.told} for part in self.parts]
+        view = f"{self.quarrel.point} {panels[-1]['cap']}" if ended == "won" and self.quarrel.riddle else ""
         return {"title": self.title, "panels": panels, "points": self.points, "said": self.telling, "ended": ended,
-                "riddle": bool(ended) and self.quarrel.riddle, "chart": self.chart}  # fmt: skip
+                "riddle": bool(ended) and self.quarrel.riddle, "chart": self.chart, "parts": parts, "view": view,
+                "recap": fit([part.text for part in self.parts], 500)}  # fmt: skip
 
 
 @dataclass

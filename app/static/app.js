@@ -16,7 +16,58 @@ const sheet = (chart, panels, fresh, at) => (chart ? diagram(chart, panels, fres
 const saved = JSON.parse(localStorage.getItem("betaal") || localStorage.getItem("retold") || "{}");
 const me = { language: "ta-IN", books: [], now: "", met: false, weeks: {}, member: "", road: null, ...saved };
 for (const old of ["missed", "known", "why"]) delete me[old];
-const keep = () => localStorage.setItem("betaal", JSON.stringify(me));
+me.id ??= crypto.randomUUID?.() || String(Math.random()).slice(2);
+me.name ??= "";
+let leaving = false; // Set while another reader is taking over, so this one is not saved on top of them.
+const keep = () => leaving || localStorage.setItem("betaal", JSON.stringify(me));
+
+/* ---------- the readers of this phone, and what Betaal remembers about each ---------- */
+const MOST_READERS = 6;
+const others = () => JSON.parse(localStorage.getItem("betaal-others") || "[]");
+/** Hands the phone to another reader. Everyone has their own books, road and memory. */
+function become(reader, stay = true) {
+  const rest = others().filter((one) => one.id !== reader.id);
+  leaving = true;
+  localStorage.setItem("betaal-others", JSON.stringify(stay ? [...rest, me] : rest));
+  localStorage.setItem("betaal", JSON.stringify(reader));
+  location.replace(location.pathname);
+}
+const blankMind = () => ({ kinds: {}, knows: [], views: [], tongues: [], asked: 0, pages: 0 });
+me.mind = { ...blankMind(), ...me.mind };
+/** The kinds of things this reader skips more than a third of the time, worst first. */
+const misses = () =>
+  Object.entries(me.mind.kinds)
+    .map(([kind, [seen, missed]]) => ({ kind, seen, rate: missed / seen }))
+    .filter(({ seen, rate }) => seen >= 3 && rate > 0.34)
+    .sort((a, b) => b.rate - a.rate)
+    .map(({ kind }) => kind)
+    .slice(0, 3);
+/** They ask about four or more lines on a usual page, so he keeps it simple. */
+const simple = () => me.mind.pages >= 2 && me.mind.asked / me.mind.pages >= 4;
+/** Their last three explanations were in their own language, so he starts there. */
+const inTheirs = () => me.mind.tongues.length >= 3 && me.mind.tongues.every((tongue) => tongue === me.language);
+/** What goes along with a page, so Betaal can talk to this reader and not just anyone. */
+const mind = () =>
+  JSON.stringify({ name: me.name, misses: misses(), knows: me.mind.knows.slice(-20), views: me.mind.views.slice(-4), simple: simple() });
+const note = (list, item, most) => [...list.filter((one) => one !== item), item].slice(-most);
+/** What one finished page says about its reader. */
+function learn(page) {
+  for (const { kind, kept } of page.parts) {
+    const [seen, missed] = me.mind.kinds[kind] || [0, 0];
+    me.mind.kinds[kind] = [seen + 1, missed + !kept];
+  }
+  me.mind.pages += 1;
+  if (page.view) me.mind.views = note(me.mind.views, page.view, 6);
+}
+
+/* Old pages come back when they are about to fade: after a day, then three, then a week, then three weeks. */
+const WAITS = [1, 3, 7, 21];
+const later = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("en-CA");
+/** The page most in need of remembering today, if there is one. */
+function fading() {
+  const found = me.books.flatMap((book) => book.pages.filter((page) => page.parts && page.due <= date()).map((page) => ({ book, page })));
+  return found.sort((a, b) => (a.page.due < b.page.due ? -1 : 1))[0];
+}
 const week = () => {
   const monday = new Date();
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
@@ -216,13 +267,55 @@ const TREE = `<svg class="scene" viewBox="0 0 390 440" preserveAspectRatio="xMid
 <g filter="url(#ink)" fill="#231a1c"><path d="M0 0H390V34Q330 30 292 44T206 38Q160 58 104 42T0 66Z"/><path d="M38 48Q42 120 34 176Q30 120 26 54ZM84 44Q90 86 84 128Q78 90 76 44ZM232 36Q240 96 230 158Q226 96 222 38ZM300 36Q306 110 298 186Q290 110 290 38ZM346 30Q356 88 348 132Q340 84 338 30ZM262 40Q266 66 262 92Q256 66 255 40Z"/><path d="M326 74q8-9 15 0q7-9 15 0q-3 2-5 7q-5-4-10 1q-5-5-10-1q-2-5-5-7ZM250 118q6-7 11 0q5-7 11 0q-2 2-4 5q-4-3-7 1q-3-4-7-1q-2-3-4-5Z" fill="#231a1c"/><path d="M0 398Q60 376 128 392T270 388T390 396V440H0Z" fill="#14233f"/></g></svg>`;
 const hanging = (mood, words) => `<div class="hang">${TREE}<div class="pal">${betaal(mood)}</div><div class="say"><div class="bubble" aria-live="polite">${words}</div></div></div>`;
 
+/** Opens a page of anything: a photo, a file, a link, some text or a sample. */
+const begin = (button, fields, label) =>
+  busy(
+    button,
+    async () => {
+      const which = fields.get("sample");
+      fields.append("mind", mind());
+      game = await api("passages", fields);
+      game.panels = Array(game.count).fill(null);
+      game.sample = which;
+      // A link is its own thing, so it never lands in the middle of a novel.
+      game.book = fields.has("url") ? ARTICLES : which ? game.title : me.now || game.title;
+      game.aside = fields.has("url") || Boolean(which); // Neither one becomes the book on the go.
+      game.unnamed = !game.aside && !me.now;
+      read();
+    },
+    label,
+  );
+/** The next page of a sample, "end" when there is no more of it, or nothing for a real book. */
+const following = (page) => (page?.sample === "story" || page?.panels[0]?.art === "a" ? "story2" : page?.sample ? "end" : "");
+function onward(s, page, button) {
+  const next = following(page);
+  if (next === "end") return theEnd(s, page);
+  if (next) return begin(button, form({ sample: next }), "Turning the page...");
+  cover();
+}
+/** A sample stops somewhere, and says so. */
+function theEnd(s, page) {
+  const story = page.sample === "story2";
+  const sheet = popUp(
+    s,
+    `<div class="sheet" aria-label="The end of the sample"><h2>That's all I've got of this one!</h2><p>${story ? "The Jungle Book goes on from here, and it's free to read online at Project Gutenberg. Bring me the next page, or whatever you're reading." : "That was the whole piece. Bring me something you want to understand: a page, an article, anything."}</p>
+    <button class="go">Bring my own page</button><button class="link">Stay here</button></div>`,
+  );
+  $(".go", sheet).onclick = cover;
+  $(".go", sheet).focus();
+  $(".link", sheet).onclick = () => shut(s);
+}
+
 function cover() {
   const book = reading();
   const told = book?.pages.length;
   const desk = DESK.matches && !hello.demo;
   const { step, away } = road();
   const carried = step > 0 && !away;
-  const words = away
+  const old = fading();
+  const words = old && !away
+    ? `${me.name ? `${esc(me.name)}, I` : "I"} was thinking about ${esc(old.book.title)}. Hmm...`
+    : away
     ? `${daysAway()} days without a page! I went home.`
     : step === TALES
       ? "We made it! Shall we go again?"
@@ -230,7 +323,9 @@ function cover() {
         ? ["And then? What happened next?!", "Tired already? One more page!", "Mind the puddle. What happened next?"][step % 3]
         : book
           ? "Good pick! Now show me a page of it."
-          : "My head's empty. Tell me a story!";
+          : step
+            ? "What are we reading next?"
+            : "My head's empty. Tell me a story!";
   const s = show(
     "cover",
     `<div class="mast"><div class="no">No.<b>${book ? me.books.reduce((sum, b) => sum + b.pages.length, 0) + 1 : 1}</b></div><svg class="name" viewBox="0 0 300 84" role="img" aria-label="Betaal"><g font-family="Bangers" text-anchor="middle" font-size="84" letter-spacing="4" aria-hidden="true"><text x="154" y="74" fill="#231a1c" stroke="#231a1c" stroke-width="12" stroke-linejoin="round">BETAAL</text><text x="149" y="70" fill="#cf4527" stroke="#f6ead0" stroke-width="3" paint-order="stroke">BETAAL</text></g></svg></div>
@@ -238,32 +333,18 @@ function cover() {
       <div class="frame">${TREE}${king()}</div><div class="pal">${betaal(away ? "sly" : told ? "shout" : "look")}</div>
       <p class="box">${away ? "He flew back<br>to his tree!" : "You read it.<br>He gets it wrong."}</p>
       <div class="say"><div class="bubble">${words}</div></div></div>`}
-    <div class="way"><button id="road" aria-label="The night road: ${step} of ${TALES} tales carried${away ? ". Betaal has flown home" : ""}. What is this?">${milestones(step, away)}</button>${book ? `<button id="now"><b>${esc(book.title)}</b><small>${told ? `${pagesOf(book)}. Turn back` : "Read, then tell me"}</small></button>` : `<p><b>The night road</b><small>${step} of ${TALES} tales</small></p>`}</div>
+    <div class="way"><button id="road" aria-label="The night road: ${step} of ${TALES} tales carried${away ? ". Betaal has flown home" : ""}. What is this?">${milestones(step, away)}</button>${old ? `<button id="recall"><b>Still remember?</b><small>One panel is wrong</small></button>` : book ? `<button id="now"><b>${esc(book.title)}</b><small>${told ? `${pagesOf(book)}. Turn back` : "Read, then tell me"}</small></button>` : `<p><b>The night road</b><small>${step} of ${TALES} tales</small></p>`}</div>
     <div class="coupon"><p><span>To</span> Betaal, ${carried ? "over my shoulder" : "up the banyan tree"}</p><p><span>Here's</span> what I'm reading:</p>
       ${desk ? '<textarea id="box" rows="4" aria-label="A link, or the passage itself" placeholder="Paste a link or a passage"></textarea>' : ""}
       <button class="go" id="scan">${hello.demo ? "Try the sample" : desk ? "Read it with me" : "Scan a page"}</button>
-      <div class="links">${desk ? '<button class="link" id="snap" aria-label="Open a photo of a page">a photo</button>' : '<button class="link" id="paste" aria-label="Paste a link">a link</button>'}<button class="link" id="drop" aria-label="Open a file">a file</button></div>
-      <div class="links try"><span>Or try</span><button class="link" id="sample" aria-label="Try a story, The Jungle Book">a story</button><button class="link" id="tech" aria-label="Try some tech, how a web page loads">some tech</button></div>${desk ? '<p class="drop">Or drop a file anywhere on this page.</p>' : ""}</div>
-    <nav><button id="to-shelf">My books</button><button id="to-today">My day</button><button id="to-club">My club</button></nav>
+      <div class="links">${desk ? '<button class="link" id="snap" aria-label="Open a photo of a page">a photo</button>' : '<button class="link" id="paste">Paste text or link</button>'}<button class="link" id="drop" aria-label="Open a file">a file</button></div>
+      <div class="links try"><span>Or try</span><button class="link" id="sample" aria-label="Try a story, The Jungle Book">a story</button><button class="link" id="tech" aria-label="Try an explainer, how a web page loads">an explainer</button></div>${desk ? '<p class="drop">Or drop a file anywhere on this page.</p>' : ""}</div>
+    <nav><button id="to-shelf">Books</button><button id="to-today">My day</button><button id="to-club">Club</button><button id="to-me" aria-label="${me.name ? `${esc(me.name)}, and what Betaal remembers` : "You, and what Betaal remembers"}">${esc(me.name || "Me")}</button></nav>
     <input class="sr" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
     <input class="sr" type="file" id="file" accept="image/*,application/pdf,.txt,.md,text/plain" tabindex="-1" aria-hidden="true">`,
   );
   if (carried) blow($(".duo", s)).catch(() => {});
   const scan = $("#scan", s);
-  const begin = (button, fields, label) =>
-    busy(
-      button,
-      async () => {
-        game = await api("passages", fields);
-        game.panels = Array(game.count).fill(null);
-        // A link is its own thing, so it never lands in the middle of a novel.
-        game.book = fields.has("url") ? ARTICLES : fields.has("sample") ? game.title : me.now || game.title;
-        game.aside = fields.has("url") || fields.has("sample"); // Neither one becomes the book on the go.
-        game.unnamed = !game.aside && !me.now;
-        read();
-      },
-      label,
-    );
   const sample = (which) => (event) => begin(event.currentTarget, form({ sample: which }), "Opening...");
   scan.onclick = hello.demo ? sample("story") : desk ? () => openText(scan, $("#box", s), begin) : () => $("#photo", s).click();
   $("#sample", s).onclick = sample("story");
@@ -296,12 +377,14 @@ function cover() {
   $("#to-today", s).onclick = today;
   $("#to-club", s).onclick = club;
   $("#to-shelf", s).onclick = shelf;
+  $("#to-me", s).onclick = profile;
   $("#road", s).onclick = () => tale(s);
-  if (book) $("#now", s).onclick = () => (told ? story(book) : shelf());
+  if (old) $("#recall", s).onclick = (event) => recall(event.currentTarget, old.book, old.page);
+  else if (book) $("#now", s).onclick = () => (told ? story(book) : shelf());
   if (shared) {
     offer(shared);
     shared = "";
-  } else if (!me.met) welcome(s, sample("story"));
+  } else if (!me.met) welcome(s, sample);
 }
 
 /** Take what another app sent, from #link= or #text=. A hash never leaves the phone, so the server's logs don't see it. */
@@ -367,8 +450,8 @@ addEventListener("click", (event) => {
 function welcome(s, tryIt) {
   const sheet = popUp(
     s,
-    `<div class="sheet" aria-label="Meet Betaal"><h2>I'm Betaal. Tell me a story!</h2><p>Read a page, then tell me what happened. I'll draw it as a comic. Skip a bit and I'll make something up.</p>
-    <button class="go">Try me in a minute</button><button class="ghost close">Bring my own book</button></div>`,
+    `<div class="sheet" aria-label="Meet Betaal"><h2>I'm Betaal. What are you reading?</h2><p>A novel, an article, how something works. Read a page, then tell me what you remember and I'll draw it. Forget a bit? I'll make it up.</p>
+    <button class="go">Try a story</button><button class="ghost" id="fact">Try how a web page loads</button><button class="link close">Bring my own page</button></div>`,
   );
   const met = () => {
     me.met = true;
@@ -377,7 +460,11 @@ function welcome(s, tryIt) {
   $(".go", sheet).focus({ preventScroll: true });
   $(".go", sheet).onclick = (event) => {
     met();
-    tryIt(event);
+    tryIt("story")(event);
+  };
+  $("#fact", sheet).onclick = (event) => {
+    met();
+    tryIt("tech")(event);
   };
   $(".close", sheet).onclick = () => {
     met();
@@ -429,12 +516,152 @@ function story(book) {
   const s = show(
     "story",
     `${bar(book.title, "Previously, in")}
-    <div class="grow scroll">${book.pages.map(({ panels, said, chart }, i) => `<figure><div class="sheet-of">${sheet(chart, panels)}</div><figcaption><b>Page ${i + 1}</b>“${esc(said)}”</figcaption></figure>`).join("") || `${hanging("look", "You haven't told me any of this one yet.")}`}</div>
+    <div class="grow scroll">${book.pages.map(({ panels, said, chart, recap, parts }, i) => `<figure><div class="sheet-of">${sheet(chart, panels)}</div><figcaption><b>Page ${i + 1}</b>${recap ? esc(recap) : `“${esc(said)}”`}${parts ? `<button class="link" data-i="${i}">Let Betaal mess with it</button>` : ""}</figcaption></figure>`).join("") || `${hanging("look", "You haven't told me any of this one yet.")}`}</div>
     <button class="go">Read on</button>`,
   );
-  $(".go", s).onclick = () => {
+  $$("figcaption .link", s).forEach((button) => {
+    button.onclick = () => recall(button, book, book.pages[button.dataset.i]);
+  });
+  $(".go", s).onclick = (event) => {
+    const last = book.pages.at(-1);
+    if (following(last)) return onward(s, last, event.currentTarget);
     open(book.title);
     cover();
+  };
+}
+
+/** "Still remember yesterday?" He has one panel of an old page wrong, and the reader puts it back. */
+const recall = (button, book, page) =>
+  busy(
+    button,
+    async () => {
+      // What they skipped the first time, then the kinds of things they tend to skip, then each panel in turn.
+      const ranked = page.parts.map((part, i) => ({ i, rank: part.kept ? 1 + !misses().includes(part.kind) : 0 }));
+      const tried = page.tried || [];
+      const fresh = ranked.filter(({ i }) => !tried.includes(i));
+      const { i } = (fresh.length ? fresh : ranked).sort((a, b) => a.rank - b.rank)[0];
+      const days = Math.round((Date.parse(date()) - Date.parse(page.at)) / 864e5);
+      const parts = page.parts.map(({ text, ask }) => ({ text, ask }));
+      const when = ["just now", "yesterday"][days] || "the other day";
+      const wrong = await api("recalls", { title: book.title, parts, part: i, when, mind: mind() });
+      game = { id: wrong.id, title: book.title, lines: [], panels: [] };
+      let knew = true;
+      const truth = page.panels[i];
+      const s = question({
+        top: `From ${book.title}...`,
+        scene: wrong.scene,
+        says: wrong.line,
+        mood: "sly",
+        ask: wrong.ask,
+        answer: async (body) => ({ ...(await api(`passages/${wrong.id}/fix/${wrong.part}`, body)), scene: truth }),
+        giveUp: async () => {
+          knew = false;
+          return { ...(await api(`passages/${wrong.id}/reveal/${wrong.part}`)), scene: truth };
+        },
+        next: async () => {
+          page.tried = fresh.length ? [...tried, i] : [i];
+          page.stage = knew ? Math.min((page.stage || 0) + 1, WAITS.length - 1) : 0;
+          page.due = later(WAITS[page.stage]);
+          if (!road().away) me.road.last = date(); // Remembering counts as a visit, so he stays.
+          keep();
+          cover();
+          toast(knew ? "You still had it! That page is safe." : "It's back in your head now. I'll try you again tomorrow.");
+        },
+        yes: "Fine, fine. You remembered.",
+      });
+      s.classList.add("recall");
+      if (hello.demo) return;
+      spoken({ part: wrong.part })
+        .then((clip) => s.isConnected && !s.dataset.heard && play(clip, true))
+        .catch(() => {});
+    },
+    "Hmm...",
+  );
+
+/* ---------- the reader ---------- */
+const HABITS = {
+  who: "who did what",
+  what: "what happened",
+  why: "why things happen",
+  how: "how things happen",
+  where: "where things happen",
+  when: "when things happen",
+};
+/** What he has picked up so far, in plain words, each with a way to forget it. */
+function memories() {
+  const { mind } = me;
+  const reset = (kind) => () => delete mind.kinds[kind];
+  return [
+    ...misses().map((kind) => ({ text: `You often skip <b>${HABITS[kind]}</b>, so I ask about that first.`, forget: reset(kind) })),
+    simple() && { text: "You ask about a lot of lines, so I <b>keep it simple</b>.", forget: () => (mind.asked = 0) },
+    inTheirs() && { text: `You like it in <b>${hello.languages[me.language]}</b>, so I start there.`, forget: () => (mind.tongues = []) },
+    mind.knows.length && { text: `Words I've explained, so I won't again: <b>${mind.knows.map(esc).join(", ")}</b>`, forget: () => (mind.knows = []) },
+    ...mind.views.map((view) => ({ text: `You told me: ${esc(view)}`, forget: () => (mind.views = mind.views.filter((one) => one !== view)) })),
+  ].filter(Boolean);
+}
+function profile() {
+  const known = memories();
+  const pages = me.books.reduce((sum, book) => sum + book.pages.length, 0);
+  const s = show(
+    "me",
+    `${bar(me.name || "You")}<div class="in grow scroll"><div class="in">
+    <p class="count"><b>${pages}</b> ${pages === 1 ? "page" : "pages"} told <b>${me.books.length}</b> ${me.books.length === 1 ? "book" : "books"}</p>
+    <h2>What Betaal remembers about you</h2>
+    ${known.length ? `<ul>${known.map(({ text }, i) => `<li><span>${text}</span><button class="link" data-i="${i}">Forget</button></li>`).join("")}</ul>` : "<p>Nothing yet. Tell me a few pages, and I'll notice what you skip, what you ask about and what you believe.</p>"}
+    <p class="fine">This stays on this ${DESK.matches ? "computer" : "phone"}. It goes along with a page while you read it, and isn't kept anywhere else.</p></div>
+    <div class="in"><h2>Who's reading?</h2><div class="who"><button class="btn on" id="name">${esc(me.name || "Add your name")}</button>${others()
+      .map((one, i) => `<button class="btn" data-reader="${i}">${esc(one.name || "Someone")}</button>`)
+      .join("")}${others().length < MOST_READERS - 1 ? '<button class="btn" id="add">+ Add a reader</button>' : ""}</div>
+    <button class="link" id="forget">Forget me and my books</button></div></div>`,
+  );
+  $$("li .link", s).forEach((button) => {
+    button.onclick = () => {
+      known[button.dataset.i].forget();
+      keep();
+      profile();
+    };
+  });
+  $("#name", s).onclick = () => callMe(s, profile);
+  $$("[data-reader]", s).forEach((button) => {
+    button.onclick = () => become(others()[button.dataset.reader]);
+  });
+  if ($("#add", s))
+    $("#add", s).onclick = () =>
+      callMe(s, null, (name) => become({ id: crypto.randomUUID?.() || String(Math.random()).slice(2), name, language: me.language, met: true }));
+  $("#forget", s).onclick = () => {
+    const next = others()[0];
+    const sheet = popUp(
+      s,
+      `<div class="sheet" aria-label="Forget everything?"><h2>Forget ${esc(me.name || "you")}?</h2><p>This deletes ${pages} ${pages === 1 ? "page" : "pages"} of comics and everything I remember. It can't be undone.</p><button class="go">Delete it all</button><button class="link">Keep it</button></div>`,
+    );
+    $(".go", sheet).onclick = () => become(next || {}, false);
+    $(".link", sheet).onclick = () => shut(s);
+    $(".link", sheet).focus();
+  };
+}
+/** Asks for a name: this reader's own, or a new reader's. */
+function callMe(s, next, save = null) {
+  const sheet = popUp(
+    s,
+    `<form class="sheet" aria-label="What should I call you?"><h2>${save ? "Who's this?" : "What should I call you?"}</h2><p>${save ? "They get their own books, and I'll get to know them from scratch." : "I'll remember what you skip and what you ask about, and get better at catching you."}</p>
+    <input type="text" maxlength="20" aria-label="Name" placeholder="A name" autocomplete="off" value="${save ? "" : esc(me.name)}">
+    <button class="go">That's ${save ? "them" : "me"}</button><button class="link" type="button">${save ? "Never mind" : "Skip"}</button></form>`,
+  );
+  const box = $("input", sheet);
+  box.focus();
+  sheet.onsubmit = (event) => {
+    event.preventDefault();
+    const name = box.value.trim();
+    if (!name) return nothing(box, "Type a name first.");
+    if (save) return save(name);
+    me.name = name;
+    keep();
+    shut(s);
+    next();
+  };
+  $(".link", sheet).onclick = () => {
+    shut(s);
+    if (!save) next();
   };
 }
 
@@ -508,7 +735,7 @@ function read() {
   const s = show(
     "read",
     `<div class="paper grow">${bar(game.title)}<div class="text grow scroll">${game.lines.map((text, i) => `<span role="button" tabindex="0" data-i="${i}">${esc(text)}</span> `).join("")}
-      ${game.trimmed ? "<small>That's enough for one go. Come back for the next bit.</small>" : ""}</div></div>
+      ${game.trimmed ? "<small>That's enough for one go. Come back for the next bit.</small>" : ""}</div><button class="more" tabindex="-1" aria-hidden="true">More below &#9662;</button></div>
     <div class="help">${hanging("look", "Tap any line you don't get. I'll explain it.")}
       <div class="tools"><button class="btn" id="hear">Hear it</button><button class="btn" id="why">But why?</button>
         <div class="lang"><button class="btn" id="mine"></button><label title="Change language">▼<select aria-label="Your language">${Object.entries(hello.languages).map(([code, name]) => `<option value="${code}" ${code === me.language ? "selected" : ""}>${esc(name)}</option>`).join("")}</select></label></div></div>
@@ -531,6 +758,9 @@ function read() {
       const told = await api(`passages/${game.id}/explain`, { line: asked, how, language });
       if (mine !== latest) return;
       shown = { line: asked, how, language };
+      if (told.word) me.mind.knows = note(me.mind.knows, told.word, 20);
+      me.mind.tongues = [...me.mind.tongues, language].slice(-3);
+      keep();
       bubble.innerHTML = `${told.word ? `<b>${esc(told.word)} = ${esc(told.means)}</b>` : ""}${esc(told.text)}`;
       snug(bubble);
       const at = told.word ? game.lines[asked].toLowerCase().indexOf(told.word.toLowerCase()) : -1;
@@ -546,7 +776,8 @@ function read() {
   spans.forEach((span, i) => {
     span.onclick = () => {
       mark(i);
-      explain("simple");
+      me.mind.asked += 1;
+      explain("simple", inTheirs() ? me.language : "en-IN");
     };
     span.onkeydown = (event) => {
       if (event.key === "Enter" || event.key === " ") {
@@ -559,6 +790,12 @@ function read() {
   const name = () => ($("#mine", s).textContent = `${hello.languages[me.language] || "Tamil"}`);
   name();
   $("#why", s).onclick = () => explain("why");
+  const text = $(".text", s);
+  const more = () => $(".paper", s).classList.toggle("on", text.scrollHeight - text.clientHeight - text.scrollTop > 14);
+  text.onscroll = more;
+  new ResizeObserver(more).observe(text);
+  document.fonts?.ready.then(more);
+  $(".more", s).onclick = () => text.scrollBy({ top: text.clientHeight * 0.8, behavior: "smooth" });
   $("#mine", s).onclick = () => explain(shown?.line === line ? shown.how : "simple", me.language);
   $("select", s).onchange = (event) => {
     me.language = event.target.value;
@@ -860,14 +1097,14 @@ function argue(quarrel) {
     return { ...now, right: Boolean(now.ended), mood: face[now.ended] };
   };
   const s = question({
-    top: quarrel.riddle ? "One riddle, O king..." : "Betaal disagrees!",
+    top: quarrel.riddle ? "One riddle, O king..." : "Betaal doubts it!",
     scene: quarrel.scene,
     says: quarrel.line,
     mood: "sly",
-    ask: quarrel.riddle ? "Who, and why?" : "Why is he wrong?",
+    ask: quarrel.riddle ? "What do you think, and why?" : "So what's the answer?",
     go: quarrel.riddle ? "Answer him" : "Argue back",
     again: quarrel.riddle ? "Answer him" : "Argue back",
-    quit: quarrel.riddle ? "Keep quiet" : "Good point",
+    quit: quarrel.riddle ? "Keep quiet" : "You win",
     answer: async (body) => heard(await api(`passages/${game.id}/answer`, body)),
     giveUp: async () => heard(await api(`passages/${game.id}/concede`)),
     next: done,
@@ -882,8 +1119,18 @@ async function done() {
   const now = me.now;
   const book = open(game.book);
   if (game.aside) me.now = now;
-  book.pages = [...book.pages, { title: result.title, panels: result.panels, said: result.said.slice(0, 500), ...(result.chart && { chart: result.chart }) }].slice(-80);
-  Object.assign(result, { unnamed: game.unnamed, id: game.id, book: book.title, page: book.pages.length });
+  const page = {
+    title: result.title,
+    panels: result.panels,
+    said: result.said.slice(0, 500),
+    recap: result.recap,
+    ...(result.chart && { chart: result.chart }),
+    ...(game.sample && { sample: game.sample }),
+    ...(game.argues && { parts: result.parts, at: date(), due: later(WAITS[0]) }), // He never jokes about a sad or serious page.
+  };
+  book.pages = [...book.pages, page].slice(-80);
+  learn(result);
+  Object.assign(result, { unnamed: game.unnamed, id: game.id, sample: game.sample, book: book.title, page: book.pages.length });
   me.weeks = { [week()]: (me.weeks[week()] || 0) + 1 };
   result.walked = walk();
   keep();
@@ -916,7 +1163,14 @@ function finished() {
   ready.catch(() => {});
   $("#share", s).onclick = (event) => busy(event.currentTarget, async () => share(await ready), "Inking...");
   $("#send", s).onclick = (event) => sendToClub(event.currentTarget, result.id);
-  $(".go", s).onclick = () => (result.unnamed ? christen(s) : cover());
+  $(".go", s).onclick = (event) => {
+    const button = event.currentTarget;
+    const next = () => (result.unnamed ? christen(s) : onward(s, result, button));
+    if (me.name || me.shy) return next();
+    me.shy = true; // Asked once. After that it's up to them.
+    keep();
+    callMe(s, next);
+  };
 }
 
 let sample = null; // The reader's own voice. It stays in this page's memory and goes when they close it.

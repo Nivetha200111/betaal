@@ -14,12 +14,12 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import links, passage
+from . import links, passage, reader, scenes
 from .brain import GLOAT, HUSH, SAMPLE, Brain, DemoBrain, ended
 from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
-from .game import RECAP_POINTS, Game, Recap, Shelf
-from .samples import TECH
+from .game import RECAP_POINTS, Game, Part, Recap, Shelf
+from .samples import STORY_TWO, TECH
 from .sarvam import ENGLISH, LANGUAGES, WAV_BYTES_PER_SECOND, Sarvam, SarvamError
 
 STATIC = Path(__file__).parent / "static"
@@ -83,6 +83,21 @@ class SayAsk(BaseModel):
     language: str = ENGLISH
 
 
+class Told(BaseModel):
+    text: str = Field(min_length=3, max_length=200)
+    ask: str = Field("What happened here?", max_length=200)
+
+
+class RecallAsk(BaseModel):
+    """A page this reader told before, from their own phone, and the panel Betaal should get wrong."""
+
+    title: str = Field("", max_length=60)
+    parts: list[Told] = Field(min_length=1, max_length=8)
+    part: int = Field(ge=0)
+    when: Literal["just now", "yesterday", "the other day"] = "yesterday"
+    mind: str = Field("", max_length=6000)
+
+
 class ClubAsk(BaseModel):
     club: str = Field("", max_length=60)
     name: str = Field(max_length=60)
@@ -94,6 +109,7 @@ class ShareAsk(BaseModel):
 
 Clip = Annotated[UploadFile | None, File()]
 Typed = Annotated[str, Form(max_length=2000)]
+Mind = Annotated[str, Form(max_length=6000)]  # What the phone remembers about this reader. See reader.py.
 Member = Annotated[str, Header(alias="X-Member")]
 
 
@@ -192,11 +208,12 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         file: Annotated[UploadFile | None, File()] = None,
         url: Annotated[str, Form(max_length=2000)] = "",
         text: Annotated[str, Form(max_length=200_000)] = "",
-        sample: Annotated[Literal["", "story", "tech"], Form()] = "",
+        sample: Annotated[Literal["", "story", "story2", "tech"], Form()] = "",
+        mind: Mind = "",
     ):
         title = ""
         if sample:
-            lines, trimmed = list(TECH if sample == "tech" else SAMPLE), False
+            lines, trimmed = list({"tech": TECH, "story2": STORY_TWO}.get(sample, SAMPLE)), False
         else:
             if brain.demo:
                 raise SarvamError("key", "needs a Sarvam key")
@@ -238,9 +255,20 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         else:
             chart = None
             named, parts = await brain.parts(lines, ideas)
-        game = games.add(Game(title or named, lines, parts, trimmed, ideas, gentle, chart=chart))
+        game = games.add(Game(title or named, lines, parts, trimmed, ideas, gentle, chart=chart, reader=reader.read(mind)))
         shown = {"id": game.id, "title": game.title, "lines": lines, "trimmed": trimmed, "count": len(parts)}
         return {**shown, "ideas": ideas, "argues": game.argues, "chart": chart}
+
+    @app.post("/api/recalls")
+    async def recall(ask: RecallAsk):
+        """Betaal misremembers one panel of an old page. Setting him straight works like any other panel he got wrong."""
+        if ask.part >= len(ask.parts):
+            raise HTTPException(404, "That panel isn't there")
+        budget.check()
+        parts = [Part(one.text, scenes.clean({"sound": "AHA!"}), one.ask, told=i != ask.part) for i, one in enumerate(ask.parts)]
+        game = games.add(Game(ask.title, [one.text for one in ask.parts], parts, reader=reader.read(ask.mind)))
+        await brain.slip(game, ask.part, ask.when)
+        return {"id": game.id, "part": ask.part, "ask": parts[ask.part].ask, **parts[ask.part].wrong}
 
     async def explained(game: Game, line: int, how: str, language: str) -> dict:
         said = line_of(game, line)
@@ -249,7 +277,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             if language == ENGLISH:
                 budget.check()
                 ask = brain.reason if how == "why" else brain.explain
-                game.explained[key] = await ask(said, " ".join(game.lines))
+                game.explained[key] = await ask(said, " ".join(game.lines), game.reader)
             else:
                 plain = await explained(game, line, how, ENGLISH)
                 budget.check()
@@ -301,7 +329,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         game = game_of(game_id)
         if not any(part.told for part in game.parts):
             raise HTTPException(409, "Tell me at least one thing first.")
-        gaps = [] if game.gentle else list(game.missing)[:MOST_GAPS]
+        gaps = [] if game.gentle else game.gaps(MOST_GAPS)
         fresh = [i for i in gaps if game.parts[i].wrong is None]
         if fresh:
             budget.check()
@@ -360,7 +388,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         said = await heard(clip, text, "fix")
         if said:
             budget.check()
-            await brain.answer(game.quarrel, said)
+            await brain.answer(game.quarrel, said, game.reader)
             if game.quarrel.ended == "won":
                 game.heard.append(said)
         return {"said": said, **quarrel_of(game)}
