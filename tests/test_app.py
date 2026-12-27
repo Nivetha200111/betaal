@@ -664,3 +664,21 @@ def test_the_first_time_readers_form_opens_and_has_no_inline_script():
         assert "<script>" not in page.text  # The site's security policy would block it.
         assert client.get("/static/try.js").status_code == 200
         assert client.get("/static/betaal/try.webp").status_code == 200
+
+
+@pytest.mark.parametrize(("sure", "kept"), [(0.9, False), (0.1, True), (None, True)])
+async def test_a_photo_loses_the_torn_edge_of_the_next_page_but_never_a_poem(sure, kept):
+    page = "\n".join(["The heat in the street was terrible that day"] * 6)
+    edge = "\n".join(["He was hopeless", "was afraid of me", "because he was", "contrary; but"])
+
+    class Scanner:
+        async def read_page(self, *_):
+            return f"{page}\n\n{edge}"
+
+        async def decide(self, state, questions):
+            if sure is None:
+                raise SarvamError("judge", "down")
+            assert state == edge
+            return dict.fromkeys(questions, sure)
+
+    assert ("afraid of me" in await Brain(Scanner()).read_page("p.jpg", b"", "image/jpeg")) is kept

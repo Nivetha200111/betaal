@@ -1,3 +1,5 @@
+import pytest
+
 from app import passage
 from app.passage import from_html, sentences, tidy, trim
 
@@ -62,3 +64,35 @@ def test_names_are_found_but_first_words_are_not():
     lines = ["Father Wolf woke up. The tiger Shere Khan had left the Waingunga River.", "Then Mowgli saw Shere Khan again."]
     assert passage.names(lines) == ["Wolf", "Shere Khan", "Waingunga River", "Mowgli"]
     assert passage.names(["ONE DAY it rained.", "மழை பெய்தது."]) == []
+
+
+# Lines of Crime and Punishment, as a scan returns them: a whole page, then the torn edge of the one beside it.
+WHOLE = """there was no escaping it. This evening,
+however, on coming out into the street, he
+became acutely aware of his fears. The heat
+in the street was terrible: and the
+airlessness, the bustle and the plaster,
+scaffolding, bricks, and dust all about him,
+and that special Petersburg stench, so
+familiar to all who are unable to get out of
+town in summer, all worked painfully upon the
+gleamed for a moment"""
+TORN = "He was hopeless:\nwas afraid of me\nbecause he was\ncontrary; but for\nin an overstrain\nverging on hypo"
+
+
+@pytest.mark.parametrize("page", [f"{WHOLE}\n\n{TORN}", f"{TORN}\n\n{WHOLE}", f"{WHOLE}\n\n{TORN}\n\nprevaricat"])
+def test_the_edge_of_the_facing_page_is_found_and_the_page_is_kept_whole(page):
+    assert passage.tidy(passage.without(page, passage.scraps(page))) in (
+        passage.tidy(WHOLE),
+        passage.tidy(WHOLE) + " prevaricat",
+    )
+
+
+def test_an_ordinary_page_has_no_torn_edge():
+    assert passage.scraps(WHOLE) == [] and passage.scraps("") == [] and passage.scraps(TORN) == []
+    assert passage.scraps(f'{WHOLE}\n\n"Who is it?"\n"Me."\n\n{WHOLE}') == []
+
+
+def test_paragraphs_on_one_line_each_only_get_their_ends_checked():
+    page = "\n\n".join([passage.tidy(TORN), passage.tidy(WHOLE), passage.tidy(WHOLE)])
+    assert passage.scraps(page)[0] == range(0, 1)

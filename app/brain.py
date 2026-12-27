@@ -9,6 +9,7 @@ from difflib import SequenceMatcher
 from . import charts, scenes
 from .asking import _DATA, _example, _items, _shape, _text
 from .game import SURE, Game, Part, Quarrel
+from .passage import scraps, without
 from .samples import TECH, tech_diagram
 from .sarvam import ENGLISH, Sarvam, SarvamError
 
@@ -157,6 +158,10 @@ KIND = {
     "rather than telling a story about what happened to someone?",
     "suffering": "Is this about real people dying or being hurt, such as in a war, an attack, a disaster, abuse or suicide?",
     "touchy": "Is this mainly medical advice, party politics, or about whether a religion is right?",
+}
+TORN = {
+    "torn": "Are these broken bits of lines, cut off at the edge of a page, "
+    "so that they don't make sense when read in order?"
 }
 REASON = {"reason": "Does the reader's answer give a reason or an example, rather than only saying yes, no or you're wrong?"}
 OPINION = {
@@ -399,7 +404,23 @@ class Brain:
         await self._sarvam.close()
 
     async def read_page(self, name: str, data: bytes, mime: str, pages: int = 1) -> str:
-        return await self._sarvam.read_page(name, data, mime, pages)
+        """The page's text, without the cut-off edge of the facing page if the photo caught it."""
+        page = await self._sarvam.read_page(name, data, mime, pages)
+        runs = scraps(page)
+        if not runs:
+            return page
+        lines = page.splitlines()
+
+        async def torn(run: range) -> bool:
+            try:
+                sure = await self._sarvam.decide("\n".join(lines[run.start : run.stop]), TORN)
+            except SarvamError:
+                return False  # Better to keep a few odd words than to lose a poem.
+            return sure["torn"] >= 0.6
+
+        cut = await asyncio.gather(*(torn(run) for run in runs))
+        kept = without(page, [run for run, yes in zip(runs, cut, strict=True) if yes])
+        return kept if len(kept.split()) >= 25 else page
 
     async def hear(self, wav: bytes, what: str, turn: int = 0, names: list[str] | None = None) -> str:
         """A retelling rambles, so Dictate tidies it. Short answers go to Saaras as spoken, and so does anything Dictate drops."""

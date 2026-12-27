@@ -14,6 +14,8 @@ MAX_WORDS = 700
 MAX_PDF_PAGES = 2
 MAX_FILE_BYTES = 8_000_000
 MOST_NAMES = 40
+SCRAP_LINES = 4  # A run of fewer short lines is just the end of a paragraph or a bit of talk.
+MOST_SCRAPS = 4
 
 # A sentence ends at . ! ? or a danda, unless what follows starts in lower case.
 _SPLIT = re.compile(r"""(?<=[.!?।])\s+(?=[^\sa-z])|(?<=[.!?।]["”’'])\s+(?=[^\sa-z])""")
@@ -24,6 +26,55 @@ def heading(markdown: str) -> str:
     """The page's first heading, or nothing."""
     found = re.search(r"^#{1,6}\s+(.+)$", markdown, re.MULTILINE)
     return re.sub(r"[*_`#]", "", found[1]).strip()[:60] if found else ""
+
+
+def scraps(markdown: str) -> list[range]:
+    """Runs of lines that may be the cut-off edge of the facing page: far shorter than the page's own lines.
+
+    A poem or some quick talk can look the same, so these are only worth a closer look.
+    """
+    lines = [line.strip() for line in markdown.splitlines()]
+    full = [len(line) for line in lines if line]
+    if not full:
+        return []
+    # Half of the page's letters sit in lines at least this long.
+    usual, seen = 0, 0
+    for size in sorted(full, reverse=True):
+        usual, seen = size, seen + size
+        if seen * 2 >= sum(full):
+            break
+    short = lambda at: len(lines[at]) < usual * 0.7  # noqa: E731
+    blocks: list[list[int]] = [[]]
+    for at, line in enumerate(lines):
+        if line:
+            blocks[-1].append(at)
+        elif blocks[-1]:
+            blocks.append([])
+    found: list[range] = []
+    for block in filter(None, blocks):
+        run: list[int] = []
+        for at in [*block, None]:
+            if at is not None and short(at):
+                run.append(at)
+                continue
+            # A torn edge can have gaps in it, so a few short lines right after a run belong to it too.
+            whole = len(run) == len(block)
+            if len(run) >= SCRAP_LINES:
+                found.append(range(run[0], run[-1] + 1))
+            elif whole and run and found and not any(lines[found[-1].stop : run[0]]):
+                found[-1] = range(found[-1].start, run[-1] + 1)
+            run = []
+    if usual > 120:
+        # Each paragraph came as one long line, so only the first and the last can be from another page.
+        whole = [at for at, line in enumerate(lines) if line]
+        ends = [whole[0], whole[-1]] if len(whole) > 2 else []
+        found += [range(at, at + 1) for at in ends if len(lines[at].split()) >= 8 and not any(at in run for run in found)]
+    return found[:MOST_SCRAPS]
+
+
+def without(markdown: str, runs: list[range]) -> str:
+    gone = {at for run in runs for at in run}
+    return "\n".join(line for at, line in enumerate(markdown.splitlines()) if at not in gone)
 
 
 def tidy(markdown: str) -> str:
