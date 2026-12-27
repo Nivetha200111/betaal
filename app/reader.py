@@ -14,13 +14,13 @@ def kind_of(ask: str) -> str:
     return {"whom": "who", "whose": "who", "which": "what"}.get(word, word)
 
 
-def _plain(value, most: int) -> str:
+def plain(value, most: int) -> str:
     """One short line of text from the phone, with nothing that could pass for markup."""
     return re.sub(r"[<>{}\s]+", " ", value).strip()[:most] if isinstance(value, str) else ""
 
 
 def _lines(value, count: int, most: int) -> list[str]:
-    return [line for item in value[:count] if (line := _plain(item, most))] if isinstance(value, list) else []
+    return [line for item in value[:count] if (line := plain(item, most))] if isinstance(value, list) else []
 
 
 @dataclass
@@ -44,7 +44,7 @@ def read(mind: str) -> Reader:
         return Reader()
     if not isinstance(value, dict):
         return Reader()
-    name = " ".join(re.findall(r"[^\W\d_][\w'’.\-\u0900-\u0DFF]*", _plain(value.get("name"), 20)))
+    name = " ".join(re.findall(r"[^\W\d_][\w'’.\-\u0900-\u0DFF]*", plain(value.get("name"), 20)))
     return Reader(
         name,
         [kind for kind in _lines(value.get("misses"), 3, 8) if kind in KINDS],

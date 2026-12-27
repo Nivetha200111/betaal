@@ -137,7 +137,17 @@ textarea { resize: none; }
 .lend blockquote { margin: -4px 0 0; padding: 10px 12px; border-left: 5px solid var(--dry); background: rgb(255 255 255 / 0.45); font: 400 18px/1.45 var(--type); }
 .lend .into { display: flex; align-items: center; gap: 9px; font: 400 16px/1.2 var(--type); }
 .lend .into select { flex: 1; min-width: 0; min-height: 44px; padding: 2px 8px; border: 3px solid var(--ink); border-radius: 2px 5px 3px 4px; background: var(--gold); font: 400 17px/1.2 var(--type); }
-.lend .fine { margin-top: -2px; font-size: 14px; }
+.lend .fine, .call .fine { margin-top: -2px; font-size: 14px; }
+.errand .by { margin-top: -12px; }
+.errand blockquote { margin: 0; padding: 10px 12px; border-left: 5px solid var(--dry); background: rgb(255 255 255 / 0.45); font: 400 18px/1.45 var(--type); }
+.errand .moods { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet .moods .link { margin: 0; padding: 8px 10px; min-height: 44px; border: 2.5px solid var(--ink); border-radius: 3px 5px 2px 6px; background: #fff8; text-decoration: none; }
+.sheet .moods .link[aria-pressed="true"] { background: var(--gold); }
+.errand.away .moods, .errand.away input { display: none; }
+.errand.away p { min-height: 3em; font-size: 19px; }
+.sheet a.ghost { display: grid; place-items: center; text-decoration: none; color: inherit; }
+.call p:not(.fine) { min-height: 4.2em; max-height: 9.8em; overflow-y: auto; }
+.call.on .fine { display: none; }
 .lend #redo { display: none; margin: 0; }
 .lend.ready #redo { display: block; }
 .lend.ready .ask, .lend.ready blockquote { display: none; }

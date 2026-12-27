@@ -503,12 +503,71 @@ function shelf() {
         return `<button class="card ${book.title === me.now ? "me" : ""}" data-i="${i}"><span class="art">${last ? picture(last.panels[0]) : `<span class="new">${esc(book.title.slice(0, 1))}</span>`}</span><b>${esc(book.title)}</b><small>${book.pages.length ? pagesOf(book) : "Just started"}</small></button>`;
       })
       .join("")}</div>` : ""}
-    ${hanging("look", me.books.length ? "What are we reading next?" : "Nothing up there yet! Every book you tell me about turns into a comic.")}</div><button class="go">New book</button>`,
+    ${hanging("look", me.books.length ? "What are we reading next?" : "Nothing up there yet! Every book you tell me about turns into a comic.")}</div>${hello.errand ? '<button class="ghost wide" id="fetch">Fetch my next book</button>' : ""}<button class="go">New book</button>`,
   );
   $$(".card", s).forEach((card) => {
     card.onclick = () => story(me.books[card.dataset.i]);
   });
   $(".go", s).onclick = () => ask(s);
+  if ($("#fetch", s)) $("#fetch", s).onclick = () => errand(s);
+}
+
+const MOODS = ["Something funny", "A ghost story", "Something short", "Something true", "By an Indian writer"];
+const AWAY = ["Off I go. Don't touch my tree.", "Asking a very old librarian...", "She says shhh.", "Sniffing the dusty shelves...", "Found one! No, too soggy.", "Nearly back. My arms are full."];
+
+/** Betaal goes and finds the reader's next book, somewhere on the internet. */
+function errand(s, mood = "") {
+  const sheet = popUp(
+    s,
+    `<div class="sheet errand" aria-label="Fetch my next book"><h2>Fetch my next book</h2><p>I'll go looking and bring back one. What are you in the mood for?</p>
+    <div class="moods">${MOODS.map((one) => `<button class="link" aria-pressed="${one === mood}">${one}</button>`).join("")}</div>
+    <input type="text" maxlength="80" aria-label="Or say it your way" placeholder="Or say it your way" value="${esc(MOODS.includes(mood) ? "" : mood)}">
+    <button class="go">Off you go!</button><button class="link shut">Close</button></div>`,
+  );
+  const [box, go] = [$("input", sheet), $(".go", sheet)];
+  const pick = (chosen) => $$(".moods button", sheet).forEach((one) => one.setAttribute("aria-pressed", one === chosen));
+  $$(".moods button", sheet).forEach((one) => (one.onclick = () => (pick(one), (box.value = ""))));
+  box.oninput = () => pick(null);
+  box.onkeydown = (event) => {
+    if (event.key === "Enter") go.click();
+  };
+  $(".shut", sheet).onclick = () => shut(s);
+  go.onclick = () =>
+    busy(go, async () => {
+      const wish = box.value.trim() || $('.moods [aria-pressed="true"]', sheet)?.textContent || "";
+      let i = 0;
+      $("p", sheet).textContent = AWAY[0];
+      sheet.classList.add("away");
+      const clock = setInterval(() => ($("p", sheet).textContent = AWAY[Math.min(++i, AWAY.length - 1)]), 5000);
+      try {
+        const found = await api("errand", { read: me.books.map((book) => book.title).slice(-20), mood: wish, mind: mind() });
+        if (sheet.isConnected) fetched(s, found, wish);
+      } catch (error) {
+        $("p", sheet).textContent = "That didn't work. What are you in the mood for?";
+        throw error;
+      } finally {
+        clearInterval(clock);
+        sheet.classList.remove("away");
+      }
+    }, "Looking...");
+}
+
+/** What he came back with. */
+function fetched(s, found, mood) {
+  const sheet = popUp(
+    s,
+    `<div class="sheet errand" aria-label="Your next book"><h2>${esc(found.title)}</h2><p class="by">by ${esc(found.author)}</p><blockquote>${esc(found.why)}</blockquote>
+    ${found.dare ? `<p><b>${esc(found.dare)}</b></p>` : ""}
+    <button class="go">Put it on my shelf</button>${found.link ? `<a class="ghost" href="${esc(found.link)}" target="_blank" rel="noopener noreferrer">Read it free</a>` : ""}
+    <button class="ghost" id="other">Not this one</button><button class="link shut">Close</button></div>`,
+  );
+  $(".go", sheet).onclick = () => {
+    open(found.title);
+    cover();
+  };
+  $("#other", sheet).onclick = () => errand(s, mood);
+  $(".shut", sheet).onclick = () => shut(s);
+  $(".go", sheet).focus();
 }
 
 /** Everything told so far, for picking a book back up. */
@@ -1130,7 +1189,7 @@ async function done() {
   };
   book.pages = [...book.pages, page].slice(-80);
   learn(result);
-  Object.assign(result, { unnamed: game.unnamed, id: game.id, sample: game.sample, book: book.title, page: book.pages.length });
+  Object.assign(result, { unnamed: game.unnamed, argues: game.argues, id: game.id, sample: game.sample, book: book.title, page: book.pages.length });
   me.weeks = { [week()]: (me.weeks[week()] || 0) + 1 };
   result.walked = walk();
   keep();
@@ -1154,8 +1213,9 @@ function finished() {
     <div class="sheet-wrap"><div class="comic slam">${sheet(result.chart, result.panels)}</div></div>
     <p class="note"><b>${esc(result.book)}, page ${result.page}</b>${result.walked}</p>
     <div class="row"><button class="ghost" id="share">${result.chart ? "Share my diagram" : "Share a panel"}</button><button class="ghost" id="send">Send to my club</button></div>
-    ${hello.demo ? "" : '<button class="ghost wide" id="lend">Read it in my voice</button>'}<button class="go">Keep reading</button>`,
+    ${hello.demo ? "" : '<button class="ghost wide" id="lend">Read it in my voice</button>'}${hello.live && result.argues ? '<button class="ghost wide" id="call">Argue with him live</button>' : ""}<button class="go">Keep reading</button>`,
   );
+  if ($("#call", s)) $("#call", s).onclick = () => call(s);
   if ($("#lend", s)) $("#lend", s).onclick = () => lend(s);
   s.classList.toggle("captioned", Boolean(result.chart) || result.panels.some((panel) => panel.cap)); // Keeps him off the words.
   // Drawn ahead of time, because phones only allow sharing right after a tap.
@@ -1171,6 +1231,78 @@ function finished() {
     keep();
     callMe(s, next);
   };
+}
+
+/** A live chat about the page, like a phone call: either of them can cut in. Sarvam Voice Agents runs it. */
+function call(s) {
+  const sheet = popUp(
+    s,
+    `<div class="sheet call" aria-label="Argue with him live"><h2>Argue with him live</h2><p aria-live="polite">Talk to me like it's a phone call, and cut in whenever you like. You get 3 minutes. You'll need them.</p>
+    <button class="go">Call Betaal</button><p class="fine">Live calls go through Sarvam, which keeps a recording. Only call if that's fine with you.</p><button class="link">Close</button></div>`,
+  );
+  const [go, words] = [$(".go", sheet), $("p", sheet)];
+  let agent = null;
+  let clock = 0;
+  const hangUp = (last) => {
+    clearInterval(clock);
+    const gone = agent;
+    agent = null;
+    gone?.stop().catch(() => {});
+    if (!sheet.isConnected) return;
+    sheet.classList.remove("on");
+    go.classList.remove("red");
+    go.textContent = "Call again";
+    if (last) words.textContent = last;
+  };
+  $(".link", sheet).onclick = () => (hangUp(), shut(s));
+  go.onclick = () => {
+    if (agent) return hangUp("Hanging up on a ghost? Rude.");
+    hush();
+    busy(go, async () => {
+      const [line, kit] = await Promise.all([api(`passages/${result.id}/live`, null), import("/static/voice-agents.js"), unlock()]);
+      const mine = new kit.ConversationAgent({
+        apiKey: "kept-on-the-server",
+        baseUrl: `${location.origin}/api/live/${result.id}/`,
+        config: {
+          org_id: line.org,
+          workspace_id: line.workspace,
+          app_id: line.agent,
+          interaction_type: kit.InteractionType.CALL,
+          user_identifier_type: "custom",
+          user_identifier: `reader-${Math.random().toString(36).slice(2)}`, // A new one each time, so calls can't be tied together.
+          input_sample_rate: 16000,
+          output_sample_rate: 16000,
+          agent_variables: line.know,
+        },
+        audioInterface: new kit.BrowserAudioInterface(16000),
+        transcriptCallback: async ({ role, content }) => {
+          if (agent === mine) words.innerHTML = `<b>${/user/i.test(role) ? "You" : "Betaal"}:</b> ${esc(content)}`;
+        },
+        endCallback: async () => agent === mine && hangUp("He's gone. For now."),
+      });
+      try {
+        await mine.start();
+        if (!(await mine.waitForConnect(12))) throw new Error();
+      } catch (error) {
+        console.warn(error);
+        mine.stop().catch(() => {});
+        throw new Error("I couldn't pick up. Check the microphone is allowed, then call again.");
+      }
+      if (!sheet.isConnected) return mine.stop();
+      agent = mine;
+      let left = line.minutes * 60;
+      clock = setInterval(() => {
+        if (!sheet.isConnected || --left <= 0) return hangUp("Time's up. I'm calling that a win.");
+        go.textContent = `Hang up (${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")})`;
+      }, 1000);
+    }, "Ringing...").then(() => {
+      if (!agent) return;
+      sheet.classList.add("on");
+      go.classList.add("red");
+      go.textContent = "Hang up";
+    });
+  };
+  go.focus();
 }
 
 let sample = null; // The reader's own voice. It stays in this page's memory and goes when they close it.

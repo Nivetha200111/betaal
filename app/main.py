@@ -18,7 +18,10 @@ from . import links, passage, reader, scenes
 from .brain import GLOAT, HUSH, SAMPLE, Brain, DemoBrain, ended
 from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
+from .errand import PRICE as ERRAND_PRICE
+from .errand import Errand
 from .game import RECAP_POINTS, Game, Part, Recap, Shelf
+from .live import MINUTES, PRICE, Live, cut
 from .samples import STORY_TWO, TECH
 from .sarvam import ENGLISH, LANGUAGES, WAV_BYTES_PER_SECOND, Sarvam, SarvamError
 
@@ -37,7 +40,10 @@ TROUBLE = {
     "judge": "I lost track of the story. Say that bit again?",
     "translate": "I couldn't put that in your language. Try again.",
     "think": "My brain froze. Try again.",
+    "fetch": "I got lost on the way to the library. Send me again?",
+    "live": "I can't come down for a chat right now. Try again in a bit.",
 }
+LIVE_HOST = "wss://apps.sarvam.ai"
 CSP = (
     "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src https://fonts.gstatic.com data:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; "
@@ -98,6 +104,14 @@ class RecallAsk(BaseModel):
     mind: str = Field("", max_length=6000)
 
 
+class ErrandAsk(BaseModel):
+    """What Betaal knows about a reader when they send him for their next book."""
+
+    read: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=20)
+    mood: str = Field("", max_length=80)
+    mind: str = Field("", max_length=6000)
+
+
 class ClubAsk(BaseModel):
     club: str = Field("", max_length=60)
     name: str = Field(max_length=60)
@@ -113,21 +127,29 @@ Mind = Annotated[str, Form(max_length=6000)]  # What the phone remembers about t
 Member = Annotated[str, Header(alias="X-Member")]
 
 
-def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: Budget | None = None) -> FastAPI:
+def create_app(
+    brain: Brain | None = None, clubs: Clubs | None = None, budget: Budget | None = None, live: Live | None = None,
+    errand: Errand | None = None,
+) -> FastAPI:
     load_dotenv()
     folder = Path(os.getenv("DATA_DIR", "data"))
     if clubs is None or budget is None:
         folder.mkdir(parents=True, exist_ok=True)
+    purse = folder / "chats.db" if budget is None else ":memory:"
     clubs = clubs or Clubs(folder / "clubs.db")
     budget = budget or Budget(
         folder / "budget.db", float(os.getenv("DAILY_CREDITS", "80")), float(os.getenv("VISITOR_CREDITS", "30"))
     )
+    live = live or Live.from_env()
+    # Live chats have their own cap, so they can never use up the credits everything else needs.
+    chats = Budget(purse if live else ":memory:", float(os.getenv("LIVE_CREDITS", "105")), PRICE * 2)
     if brain is None:
         key = os.getenv("SARVAM_API_KEY", "").strip()
         if key:
             sarvam = Sarvam(key)
             sarvam.spend = budget.spend
             brain = Brain(sarvam)
+            errand = errand or Errand(key)
         else:
             brain = DemoBrain()
     # The header a host puts the visitor's address in. Only name one that the host always sets itself.
@@ -140,6 +162,11 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
         await brain.close()
         clubs.close()
         budget.close()
+        chats.close()
+        if errand:
+            await errand.close()
+        if live:
+            await live.close()
 
     app = FastAPI(title="Betaal", lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -154,7 +181,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             response = JSONResponse({"detail": "That file is too big. One page is plenty."}, 413)
         else:
             response = await call_next(request)
-        response.headers["Content-Security-Policy"] = CSP
+        response.headers["Content-Security-Policy"] = CSP.replace("connect-src", f"connect-src {LIVE_HOST}") if live else CSP
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Permissions-Policy"] = "microphone=(self), camera=(self)"
@@ -201,7 +228,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
 
     @app.get("/api/hello")
     async def hello():
-        return {"demo": brain.demo, "languages": {code: name for code, (name, _) in LANGUAGES.items()}}
+        return {"demo": brain.demo, "live": bool(live), "errand": bool(errand), "languages": {code: name for code, (name, _) in LANGUAGES.items()}}
 
     @app.post("/api/passages")
     async def new_passage(
@@ -426,6 +453,55 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
             raise HTTPException(413, "That was too long. 15 seconds is plenty.")
         budget.check()
         return Response(await brain.borrow([part.text for part in game.parts], sample, language), media_type="audio/mpeg")
+
+    def talkable(game_id: str) -> Game:
+        """The page a live chat is about, if there is one to be had."""
+        game = game_of(game_id)
+        if not live or not game.argues:
+            raise HTTPException(404, "I'd rather not argue about this one.")
+        if not any(part.drawn for part in game.parts):
+            raise HTTPException(409, "Finish your comic first.")
+        try:
+            chats.check()
+        except SpentError:
+            raise HTTPException(429, "I've talked myself hoarse for today. Come back tomorrow.") from None
+        return game
+
+    @app.post("/api/passages/{game_id}/live")
+    async def before_a_chat(game_id: str):
+        """What Betaal knows when he picks up: his own short version of the page, never the book's words."""
+        game = talkable(game_id)
+        know = {
+            "user_name": game.reader.name or "O King",
+            "title": game.title or "this page",
+            "page": cut(" ".join(part.text for part in game.parts)),
+            "told": cut(game.telling, 200) or "Nothing yet.",
+        }
+        return {"org": live.org, "workspace": live.workspace, "agent": live.agent, "minutes": MINUTES, "know": know}
+
+    @app.get("/api/live/{game_id}/orgs/{_org}/workspaces/{_workspace}/apps/{_agent}/url")
+    async def door(game_id: str, _org: str, _workspace: str, _agent: str):
+        """Sarvam's web kit asks here instead of asking Sarvam, so the key stays on the server."""
+        talkable(game_id)
+        found = await live.door()
+        chats.spend(PRICE)
+        return found
+
+    @app.post("/api/errand")
+    async def fetch_a_book(ask: ErrandAsk):
+        """Betaal goes looking for the reader's next book. He can be gone for half a minute."""
+        if not errand:
+            raise SarvamError("key", "needs a Sarvam key")
+        budget.check()
+        views = reader.read(ask.mind).views
+        read = [title for title in (reader.plain(one, 60) for one in ask.read) if title]
+        about = [
+            f"They have read: {'; '.join(read) or 'nothing yet'}.",
+            f"They once said: {' / '.join(views)}." if views else "",
+            f"In the mood for: {reader.plain(ask.mood, 80) or 'anything good'}.",
+        ]
+        budget.spend(ERRAND_PRICE)  # The trip costs credits, whether or not he finds anything.
+        return await errand.run("\n".join(filter(None, about)))
 
     @app.post("/api/today")
     async def today(clips: Annotated[list[UploadFile] | None, File()] = None, text: Typed = ""):

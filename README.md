@@ -43,6 +43,7 @@ There are no tests, scores to beat or streaks to lose.
 | **Sarvam Prism** | Tells a story from an idea, picks the kind of diagram, checks which way each yes/no arrow goes, works out which parts you told, and decides if your reason beats Betaal |
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
 | **Content Studio** (instant voice cloning) | Reads your finished comic in your own voice, in English or any of the 10 languages. The recording is used once and never saved |
+| **Managed Agents** | Goes and fetches your next book: searches the web for one that suits what you have read and said, and brings back a free legal copy when there is one ([`errand.py`](app/errand.py)) |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |
 
 No image generator draws your comics. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks. Diagrams are drawn the same way, by [`charts.js`](app/static/charts.js). Betaal himself is 3D smoke, rendered ahead of time into short see-through loops, because it is too heavy to draw live on a phone. Betaal and King Vikram themselves come from one painting. The code cuts them out of it and [`ink.js`](app/static/ink.js) moves them: his hair, smoke, eyes and jaw.
@@ -68,6 +69,8 @@ Phones only allow the microphone on `https` pages, so use a tunnel or a deployed
 | `DAILY_CREDITS` | 80 | Most Sarvam credits spent in a day, by everyone together. A page costs about 2 |
 | `VISITOR_CREDITS` | 30 | Most credits one connection can spend in a day |
 | `VISITOR_HEADER` | none | The header your host puts the visitor's address in, such as `X-Real-IP` |
+| `SARVAM_AGENT_KEY`, `_ORG`, `_WORKSPACE`, `_ID` | none | A Sarvam Voice Agents key and agent, for the live call with Betaal. Without them the button is hidden |
+| `LIVE_CREDITS` | 105 | Most credits live calls can spend in a day, counted apart from everything else. A call counts as 10.5 |
 | `DATA_DIR` | `data` | Where club pages and the day's spending are saved |
 
 Run the tests with `uv run pytest`.
