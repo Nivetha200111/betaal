@@ -655,3 +655,12 @@ async def test_the_other_model_gets_the_last_try():
 
     assert await Brain(Muddled(0.9))._ask("s", "u", {}, ("q", "a")) == {"ok": True}
     assert asked == [False, False, True]
+
+
+def test_the_first_time_readers_form_opens_and_has_no_inline_script():
+    with TestClient(create_app(DemoBrain(delay=0), Clubs())) as client:
+        page = client.get("/try")
+        assert page.status_code == 200
+        assert "<script>" not in page.text  # The site's security policy would block it.
+        assert client.get("/static/try.js").status_code == 200
+        assert client.get("/static/betaal/try.webp").status_code == 200

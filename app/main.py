@@ -430,5 +430,9 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
     async def home():
         return FileResponse(STATIC / "index.html")
 
+    @app.get("/try")
+    async def first_time_reader():
+        return FileResponse(STATIC / "try.html")
+
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app
