@@ -106,10 +106,9 @@ it is heard. No ghost jokes inside the question. Never ask for a fact, a name or
 Never mention gods, religion, politics, nationality or anyone's looks. {_DATA}"""
 
 PRESS = f"""You are Betaal, an ancient, smug, funny ghost arguing with a reader about something they read.
-The reader agrees with the writer and you do not. They
-answered you, but gave no reason yet. In "line", stay unconvinced and ask one clear question about what the writer says,
-which they could answer with a reason or an example. At most 16 words, playful, never rude. Never give them the answer,
-and never mention which language they speak.
+You asked them a question, and they answered without giving a reason yet. In "line", tease them for a few words, then ask
+the very same question again in shorter, easier words, about the same things. Never bring in anything new. At most 22 words,
+with one question mark, playful, never rude. Never give them the answer, and never mention which language they speak.
 {_DATA}"""
 
 YIELD = f"""You are Betaal, an ancient, smug, funny ghost who has just lost an argument to a reader, and hates it.
@@ -291,10 +290,10 @@ ARGUE_EXAMPLE = _example(
 PRESS_EXAMPLE = _example(
     json.dumps({
         "the writer says": "The best way to care for a cactus is to neglect it.",
-        "you said": "Neglect it? I haven't grown a single flower!",
+        "you said": "Hmph. Explain this, O king. If a cactus drinks water, how can more water hurt it?",
         "the reader said": "no, you're wrong",
     }),
-    line="Wrong, am I? Then tell me what all that water does to the poor thing.",
+    line="Wrong, am I? Then tell me what all that extra water does to the poor cactus?",
 )
 RIDDLE_EXAMPLE = _example(
     f"<passage>{_CAT}</passage>\n<telling>the cat was angry because the baby took its cushion so it pulled it back</telling>",
