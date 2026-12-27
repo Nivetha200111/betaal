@@ -212,7 +212,7 @@ def create_app(brain: Brain | None = None, clubs: Clubs | None = None, budget: B
                         if pages > passage.MAX_PDF_PAGES:
                             raise HTTPException(413, "Passages only, up to two pages. Pick the part you just read.")
                     budget.check()
-                    page = await brain.read_page(kind[0], data, kind[1], pages)
+                    page = passage.opened(await brain.read_page(kind[0], data, kind[1], pages))
                     title, text = passage.heading(page), passage.tidy(page)
                 else:
                     try:

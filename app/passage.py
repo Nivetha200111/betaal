@@ -28,6 +28,26 @@ def heading(markdown: str) -> str:
     return re.sub(r"[*_`#]", "", found[1]).strip()[:60] if found else ""
 
 
+def opened(markdown: str) -> str:
+    """The same page, with the first line of its story put back if the scan took it for a heading.
+
+    Big or fancy opening words often come back as a heading, once on their own or again in the text.
+    """
+    lines = markdown.splitlines()
+    for at, line in enumerate(lines):
+        if not re.match(r"\s*#{1,6}\s", line):
+            continue
+        after = next((other for other in range(at + 1, len(lines)) if lines[other].strip()), None)
+        if after is None or lines[after].lstrip().startswith("#"):
+            continue
+        words, following = re.sub(r"^\s*#+\s+|[*_`]", "", line).strip(), re.sub(r"[*_`]", "", lines[after]).strip()
+        if len(words.split()) >= 3 and following.lower().startswith(words.lower()):
+            lines[at] = ""  # It's there in full on the next line.
+        elif following[:1].islower() and words[-1:] not in ".!?:":
+            lines[at], lines[after] = "", f"{words} {following}"
+    return "\n".join(lines)
+
+
 def scraps(markdown: str) -> list[range]:
     """Runs of lines that may be the cut-off edge of the facing page: far shorter than the page's own lines.
 

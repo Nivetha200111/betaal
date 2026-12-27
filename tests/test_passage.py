@@ -96,3 +96,15 @@ def test_an_ordinary_page_has_no_torn_edge():
 def test_paragraphs_on_one_line_each_only_get_their_ends_checked():
     page = "\n\n".join([passage.tidy(TORN), passage.tidy(WHOLE), passage.tidy(WHOLE)])
     assert passage.scraps(page)[0] == range(0, 1)
+
+
+@pytest.mark.parametrize(("page", "title", "text"), [
+    ("# He lived on a small street in C\n\nHe lived on a small street in Coconut Grove.", "", "He lived on a small street in Coconut Grove."),
+    ("# It was seven o'clock\n\nof a very warm evening.", "", "It was seven o'clock of a very warm evening."),
+    ("# Mowgli's Brothers\n\nIt was seven o'clock.", "Mowgli's Brothers", "It was seven o'clock."),
+    ("# Chapter One\n\n## The Cave\n\nit began.", "Chapter One", "The Cave it began."),
+    ("# Alone", "Alone", "Alone"),
+])
+def test_an_opening_line_is_never_mistaken_for_the_title(page, title, text):
+    page = passage.opened(page)
+    assert (passage.heading(page), passage.tidy(page)) == (title, text)
