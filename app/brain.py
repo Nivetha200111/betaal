@@ -129,19 +129,18 @@ Never ask what happened, because the reader has just told you. If you know the b
 Never mention gods, religion, politics, nationality or anyone's looks. {_DATA}"""
 
 SLIP = f"""You are Betaal, a smug, forgetful ghost. A reader told you a true sentence about their book a while ago, and you remember
-it slightly wrong.
+it slightly wrong. Write "slips": three different wrong versions, each with a "line" and a "scene".
 "line": the same sentence with the answer to the question swapped for something wrong. Keep the same people and the rest of
 the words, and change only what the question asks about. The new thing must be the same sort of thing, plain and believable,
-but clearly not what happened. At most 16 words, a full sentence, never a question, and never saying "not" or "no".
+but clearly not what happened: a sister instead of a landlady, never a word that means nearly the same. At most 16 words, a full sentence, never a question, and never saying "not" or "no".
 "scene": a panel that shows your wrong version. {scenes.ASK}
 Never mention gods, religion, politics, nationality or anyone's looks. {_DATA}"""
 
 SOLVED = f"""You are Betaal, an ancient, smug, funny ghost. You asked a reader a riddle about a story, and they gave their
 opinion. There is no right answer, so they win for having one.
 "line": show you understood who they picked and why, naming someone from your riddle, then grumble that you would have said
-something else. If "they once told you" holds an opinion that clearly fits or clashes with this one, tease them about it instead
-of grumbling, and repeat it in their own words, never changed. Otherwise never mention it. At most 24 words, to the reader, playful, never rude. Never tell them what happens
-later in the story.
+something else. At most 24 words, to the reader, playful, never rude. Never tell them what happens later in the story, and never
+claim they told you anything except what is below.
 "short": the reader's opinion as a full sentence of 3 to 7 everyday words. It is printed on the last panel, so it must make
 sense on its own. They may mix languages. If the English is garbled, work out what they meant, and never mention which language
 they speak.
@@ -198,6 +197,7 @@ FAIR_RIDDLE = {
     "clear": "Would a ten-year-old understand at once what this question is asking them to decide?",
     "open": "Could two people who read this page honestly disagree about the answer?",
 }
+SAME = {"same": "Going by the true sentence, does the other sentence answer the question correctly?"}
 TRUE = {"true": "Going by the page, did this really happen, to these people?"}
 FAIR_DOUBT = {
     "clear": "Is it clear what this question is asking, to someone who has just read the page?",
@@ -213,7 +213,11 @@ RETELL_SHAPE = _shape(lines=[_shape(part=int, line=str, scene=scenes.SCHEMA)])
 ARGUE_SHAPE = _shape(point=SENTENCE, doubts=[_shape(answer=SENTENCE, question=SENTENCE)])
 RIDDLE_SHAPE = _shape(riddles=[SENTENCE])
 PRESS_SHAPE = _shape(line=SENTENCE)
-SLIP_SHAPE = _shape(line=SENTENCE, scene=scenes.SCHEMA)
+SLIP_SHAPE = _shape(slips=[_shape(line=SENTENCE, scene=scenes.SCHEMA)])
+# Only added when there really is an old opinion to bring up. Told about it any other time, he makes one up.
+CALLBACK = """
+You also get "they once told you", an opinion they gave about another story. Instead of grumbling, tease them about how the two
+fit or clash, and repeat the old one in their own words, never changed."""
 YIELD_SHAPE = _shape(line=SENTENCE, short=str, who=str)
 STRIP_SHAPE = _shape(strip=[_shape(caption=str, scene=scenes.SCHEMA)])
 
@@ -305,8 +309,11 @@ RIDDLE_EXAMPLE = _example(
 )
 SLIP_EXAMPLE = _example(
     json.dumps({"true": "The baby took the cat's cushion.", "question": "What did the baby take from the cat?"}),
-    line="The baby took the cat's supper.",
-    scene=_scene("room", ["👶", "🐟"], "YOINK!", "", "happy"),
+    slips=[
+        {"line": "The baby took the cat's supper.", "scene": _scene("room", ["👶", "🐟"], "YOINK!", "", "happy")},
+        {"line": "The baby took the cat's ball of wool.", "scene": _scene("day", ["👶", "🧶"], "BOING!", "", "happy")},
+        {"line": "The baby took the cat's hat.", "scene": _scene("burst", ["👶", "🎩"], "", "Mine!", "happy")},
+    ],
 )
 SOLVED_EXAMPLE = _example(
     json.dumps({
@@ -431,12 +438,17 @@ def _questions(answer: dict, key: str, system: str, example: tuple[str, str]) ->
     return good[:4]
 
 
-def _slips(answer: dict, truth: str) -> bool:
-    """A statement close to the truth, but not the same."""
-    line = _spoken(answer)
-    alike = SequenceMatcher(None, line.lower().rstrip("."), truth.lower().rstrip(".")).ratio()
-    drawn = isinstance(answer.get("scene"), dict) and bool(answer["scene"].get("who"))
-    return drawn and "?" not in line and 2 < len(line.split()) <= 20 and 0.3 < alike < 0.97 and not _echoes(SLIP_EXAMPLE, answer)
+def _slips(answer: dict, truth: str) -> list[dict]:
+    """The wrong versions that are close to the truth, but not the same."""
+    good = []
+    shown = json.loads(SLIP_EXAMPLE[1])["slips"]
+    for slip in _drawn(answer, "slips"):
+        line = _spoken(slip)
+        alike = SequenceMatcher(None, line.lower().rstrip("."), truth.lower().rstrip(".")).ratio()
+        copied = any(line.lower() == one["line"].lower() for one in shown)
+        if "?" not in line and 2 < len(line.split()) <= 20 and 0.3 < alike < 0.97 and not copied:
+            good.append(slip)
+    return good[:4]
 
 
 def _parrots(system: str, answer: dict) -> bool:
@@ -704,20 +716,21 @@ class Brain:
 
     async def slip(self, game: Game, i: int, when: str) -> None:
         """Remember one panel of an old page wrongly, in a way only someone who remembers the book would catch."""
-        part, seen = game.parts[i], " ".join(one.text for one in game.parts)
+        part = game.parts[i]
         asked = json.dumps({"true": part.text, "question": part.ask}, ensure_ascii=False)
-        wrong = lambda found: _slips(found, part.text)  # noqa: E731
         try:
-            answer = await self._ask(SLIP, asked, SLIP_SHAPE, SLIP_EXAMPLE, wrong)
-            line = _spoken(answer)
-            state = f"What happened: {seen}\n\nClaim: {line}"
-            if not wrong(answer) or (await self._sarvam.decide(state, TRUE))["true"] >= FAIR:
-                raise SarvamError("think", "remembered it right")
+            answer = await self._ask(SLIP, asked, SLIP_SHAPE, SLIP_EXAMPLE, lambda found: bool(_slips(found, part.text)))
         except SarvamError as error:
-            if error.stage != "think":
+            if "JSON" not in str(error):
                 raise
+            answer = {}
+        slips = _slips(answer, part.text)
+        pairs = [f"Question: {part.ask}\nTrue sentence: {part.text}\nOther sentence: {_spoken(slip)}" for slip in slips]
+        same = await asyncio.gather(*(self._sarvam.decide(pair, SAME) for pair in pairs))
+        sure, slip = min(((found["same"], slip) for found, slip in zip(same, slips, strict=True)), key=lambda one: one[0], default=(1, {}))
+        if sure >= FAIR:
             return await self.make_up(game, [i])  # His usual nonsense is at least sure to be wrong.
-        part.wrong = {"line": remembered(line, when, game.reader), "scene": scenes.clean(answer.get("scene"))}
+        part.wrong = {"line": remembered(_spoken(slip), when, game.reader), "scene": scenes.clean(slip.get("scene"))}
 
     async def argue(self, game: Game) -> Quarrel:
         """Betaal refuses to believe the writer. After a story, he asks a riddle instead."""
@@ -804,7 +817,7 @@ class Brain:
                 told["they once told you"] = view
         try:
             answer = await self._ask(
-                SOLVED,
+                SOLVED + (CALLBACK if "they once told you" in told else ""),
                 json.dumps(told, ensure_ascii=False),
                 YIELD_SHAPE,
                 SOLVED_EXAMPLE,

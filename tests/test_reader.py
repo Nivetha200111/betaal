@@ -4,7 +4,7 @@ import pytest
 
 from app import reader
 from app.brain import SAMPLE, Brain, remembered
-from app.game import Game, Part
+from app.game import Game, Part, Quarrel
 from app.reader import Reader
 from app.samples import STORY_TWO, story_two
 
@@ -79,13 +79,35 @@ async def test_agreeing_with_a_wrong_memory_is_never_right():
 
 
 async def test_a_slip_that_turns_out_true_becomes_nonsense():
-    slip = {"line": "He went out hunting today.", "scene": {"place": "day", "who": ["🐺"], "sound": "", "say": "", "mood": "calm"}}
+    scene = {"place": "day", "who": ["🐺"], "sound": "", "say": "", "mood": "calm"}
     game = Game("t", ["He went hunting."], [Part("He went hunting.", {}, "What did he do?")])
-    await Brain(Judge(slip, true=0.9)).slip(game, 0, "yesterday")
+    slips = {"slips": [{"line": "He went out hunting today.", "scene": scene}]}
+    await Brain(Judge(slips, same=0.9)).slip(game, 0, "yesterday")
     assert "hunting" not in game.parts[0].wrong["line"]
-    slip["line"] = "He went fishing."
-    await Brain(Judge(slip, true=0.1)).slip(game, 0, "yesterday")
+    slips["slips"].append({"line": "He went fishing.", "scene": scene})
+
+    class Sharp(Judge):
+        async def decide(self, state, questions):
+            return {"same": 0.1 if "Other sentence: He went fishing" in state else 0.9}
+
+    await Brain(Sharp(slips)).slip(game, 0, "yesterday")
     assert game.parts[0].wrong["line"].endswith("He went fishing. Right?")
+
+
+async def test_he_only_brings_up_an_opinion_the_reader_really_gave():
+    seen = []
+
+    class Listening(Judge):
+        async def translate(self, text, source, target):
+            return text
+
+        async def chat(self, system, *_, **__):
+            seen.append("they once told you" in system)
+            return '{"line": "Talk to her, you say? How dull.", "short": "He should talk.", "who": "🧑"}'
+
+    for reader_ in (Reader(), Reader(views=["Is it fair? Yes."])):
+        await Brain(Listening(opinion=0.9, related=0.9)).answer(Quarrel("Is it rude?", ["x"], riddle=True), "talk to her", reader_)
+    assert seen == [False, True]
 
 
 def test_the_two_sample_pages_follow_each_other():
