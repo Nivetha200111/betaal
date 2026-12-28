@@ -1,7 +1,7 @@
 import { KING_DEFS, NIGHT_DEFS, betaal, king, wake } from "/static/cast.js";
 import { diagram, gapIn } from "/static/charts.js";
 import { DEFS, blank, esc, page, picture, sfx, single } from "/static/kit.js";
-import { Listener, hush, play, record, unlock } from "/static/audio.js";
+import { Listener, haunting, hush, play, record, unlock } from "/static/audio.js";
 import { TALES, blow, carrying, country, milestones, mist } from "/static/road.js";
 
 const $ = (q, root = document) => root.querySelector(q);
@@ -1274,6 +1274,20 @@ function finished() {
   };
 }
 
+/** Sarvam's own microphone and speaker, with his ghost voice put on just before the speaker. */
+function ghostLine(kit) {
+  const line = new kit.BrowserAudioInterface(16000);
+  const [speak, cutOff] = [line.output.bind(line), line.interrupt.bind(line)];
+  const haunts = new Map();
+  line.interrupt = () => (haunts.clear(), cutOff()); // Cut off mid-word, he starts his next line fresh.
+  line.output = (bytes, rate = 16000) => {
+    if (!haunts.has(rate)) haunts.set(rate, haunting(rate));
+    const spooky = haunts.get(rate)(line.decodeInt16PCM(bytes));
+    return speak(new Uint8Array(Int16Array.from(spooky, (x) => Math.round(x * 32767)).buffer), rate);
+  };
+  return line;
+}
+
 /** A live chat about the page, like a phone call: either of them can cut in. Sarvam Voice Agents runs it. */
 function call(s) {
   const sheet = popUp(
@@ -1315,7 +1329,7 @@ function call(s) {
           output_sample_rate: 16000,
           agent_variables: line.know,
         },
-        audioInterface: new kit.BrowserAudioInterface(16000),
+        audioInterface: ghostLine(kit),
         transcriptCallback: async ({ role, content }) => {
           if (agent === mine) words.innerHTML = `<b>${/user/i.test(role) ? "You" : "Betaal"}:</b> ${esc(content)}`;
         },

@@ -43,6 +43,40 @@ function possess(buffer) {
   return out;
 }
 
+/** The same voice for a live call, where the sound comes in small pieces. His call voice is set deep already, and arrives
+ * a little muffled, so this brightens it and adds the roughness and the lower one underneath. It joins the pieces without a click and never slows him down. */
+export function haunting(rate) {
+  const turn = 2 * Math.round(0.06 * rate);
+  let past = new Float32Array(turn + 2); // The last bit of sound, for the lower voice to be read back from.
+  const drift = 1 - Math.exp((-2 * Math.PI * 1100) / rate);
+  let dull = 0; // Everything below about 1100 Hz. What's left over is the brightness, and gets turned up.
+  let n = 0;
+  return (samples) => {
+    const heard = new Float32Array(past.length + samples.length);
+    heard.set(past);
+    heard.set(samples, past.length);
+    const out = new Float32Array(samples.length);
+    for (let i = 0; i < samples.length; i++, n++) {
+      const t = n / rate;
+      const rattle = 0.5 + 0.5 * Math.sin(2 * Math.PI * (33 * t + 1.2 * Math.sin(5.3 * t) + 0.7 * Math.sin(8.9 * t)));
+      let under = 0; // An octave down: two readers at half speed, taking turns so the words keep time.
+      for (const half of [0, 0.5]) {
+        const gone = (n / 2 / turn + half) % 1;
+        const from = past.length + i - gone * turn;
+        const k = Math.floor(from);
+        const next = Math.min(k + 1, heard.length - 1);
+        under += (0.5 - 0.5 * Math.cos(2 * Math.PI * gone)) * (heard[k] + (heard[next] - heard[k]) * (from - k));
+      }
+      dull += drift * (samples[i] - dull);
+      const clear = samples[i] + 1.7 * (samples[i] - dull);
+      const voice = Math.tanh(1.5 * clear * (1 - 0.3 * rattle * rattle)) + 0.35 * Math.tanh(1.5 * under);
+      out[i] = Math.max(-1, Math.min(1, 0.85 * voice));
+    }
+    past = heard.slice(-past.length);
+    return out;
+  };
+}
+
 /** Plays a clip, stopping whatever was playing. Resolves when it ends. */
 export async function play(bytes, ghost = false) {
   const decoded = await context.decodeAudioData(bytes);
