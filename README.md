@@ -72,7 +72,7 @@ Phones only allow the microphone on `https` pages, so use a tunnel or a deployed
 | `VISITOR_CREDITS` | 30 | Most credits one connection can spend in a day |
 | `VISITOR_HEADER` | none | The header your host puts the visitor's address in, such as `X-Real-IP` |
 | `SARVAM_AGENT_KEY`, `_ORG`, `_WORKSPACE`, `_ID` | none | A Sarvam Voice Agents key and agent, for the live call with Betaal. Without them the button is hidden |
-| `GOOGLE_CLIENT_ID` | none | A Google sign-in ID, so readers can keep their shelf on every device. Without it sign-in is hidden |
+| `GOOGLE_CLIENT_ID` | none | A Google sign-in ID, so readers can keep their shelf on every device. Without it sign-in is hidden. The Dockerfile sets Betaal's own, so put yours in its place |
 | `LIVE_CREDITS` | 105 | Most credits live calls can spend in a day, counted apart from everything else. A call counts as 10.5 |
 | `DATA_DIR` | `data` | Where club pages, signed-in readers' shelves and the day's spending are saved |
 
