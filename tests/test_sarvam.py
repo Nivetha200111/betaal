@@ -135,6 +135,18 @@ def test_nobody_talks_at_the_slow_default_speed(friend, voice, pace):
     assert (seen["speaker"], seen["pace"]) == (voice, pace) and pace > 1
 
 
+def test_english_voices_say_his_name_right():
+    heard = []
+
+    def handler(request):
+        heard.append(json.loads(request.content)["text"])
+        return httpx.Response(200, json={"audios": [""]})
+
+    call(handler, lambda c: c.speak("No, Betaal!", ENGLISH))
+    call(handler, lambda c: c.speak("Betaal வந்தான்", "ta-IN"))
+    assert heard == ["No, बेताल!", "Betaal வந்தான்"]
+
+
 def test_speak_without_audio_is_an_error():
     with pytest.raises(SarvamError):
         call(lambda request: httpx.Response(200, json={"audios": []}), lambda c: c.speak("hi", ENGLISH))

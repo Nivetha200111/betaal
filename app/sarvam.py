@@ -57,6 +57,11 @@ THINKER = ("sarvam-105b", 10 / 1e6, 25 / 1e6, {"reasoning_effort": "medium"})
 BACKUP = ("gemma4", 35 / 1e6, 90 / 1e6, {})
 
 
+def said(text: str, language: str) -> str:
+    """The text as Bulbul should get it. English voices read "Betaal" as "Beetaal", but get it right in Hindi letters."""
+    return text.replace("Betaal", "बेताल") if language == ENGLISH else text
+
+
 class SarvamError(Exception):
     """A Sarvam call failed. `stage` says which one, and is safe to show."""
 
@@ -145,7 +150,7 @@ class Sarvam:
             "POST",
             "/text-to-speech",
             json={
-                "text": text[:2500],
+                "text": said(text[:2500], language),
                 "language_code": language,
                 "model": "bulbul:v4-flash",
                 "speaker": voice,
