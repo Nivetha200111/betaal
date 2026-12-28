@@ -453,7 +453,7 @@ function cover() {
             : "My head's empty. Tell me a story!";
   const s = show(
     "cover",
-    `<div class="mast"><div class="no">No.<b>${book ? me.books.reduce((sum, b) => sum + b.pages.length, 0) + 1 : 1}</b></div><svg class="name" viewBox="0 0 300 84" role="img" aria-label="Betaal"><g font-family="Bangers" text-anchor="middle" font-size="84" letter-spacing="4" aria-hidden="true"><text x="154" y="74" fill="#231a1c" stroke="#231a1c" stroke-width="12" stroke-linejoin="round">BETAAL</text><text x="149" y="70" fill="#cf4527" stroke="#f6ead0" stroke-width="3" paint-order="stroke">BETAAL</text></g></svg></div>
+    `<div class="mast"><div class="no">No.<b>${book ? me.books.reduce((sum, b) => sum + b.pages.length, 0) + 1 : 1}</b></div><svg class="name" viewBox="0 0 300 84" role="img" aria-label="Betaal"><g font-family="Bangers" text-anchor="middle" font-size="84" letter-spacing="4" aria-hidden="true"><text x="154" y="74" fill="#231a1c" stroke="#231a1c" stroke-width="12" stroke-linejoin="round">BETAAL</text><text x="149" y="70" fill="#cf4527" stroke="#f6ead0" stroke-width="3" paint-order="stroke">BETAAL</text></g></svg>${canSignIn() && (!me.account || me.account.asleep) ? '<button class="join" id="in" aria-label="Sign in with Google to keep your shelf on every device">Sign<br>in</button>' : ""}</div>
     ${carried ? `<div class="art road"><div class="view" role="img" aria-label="Betaal rides on King Vikram's back along the night road, talking in his ear.">${country(step)}${mist("behind")}${carrying()}${mist("front")}</div><div class="say"><div class="bubble">${words}</div></div></div>` : `<div class="art">
       <div class="frame">${TREE}${king()}</div><div class="pal">${betaal(away ? "sly" : told ? "shout" : "look")}</div>
       <p class="box">${away ? "He flew back<br>to his tree!" : "You read it.<br>He gets it wrong."}</p>
@@ -469,6 +469,7 @@ function cover() {
     <input class="sr" type="file" id="file" accept="image/*,application/pdf,.txt,.md,text/plain" tabindex="-1" aria-hidden="true">`,
   );
   if (carried) blow($(".duo", s)).catch(() => {});
+  if ($("#in", s)) $("#in", s).onclick = () => signIn(s, cover);
   const scan = $("#scan", s);
   const sample = (which) => (event) => begin(event.currentTarget, form({ sample: which }), "Opening...");
   scan.onclick = hello.demo ? sample("story") : desk ? () => openText(scan, $("#box", s), begin) : () => $("#photo", s).click();
@@ -576,7 +577,7 @@ function welcome(s, tryIt) {
   const sheet = popUp(
     s,
     `<div class="sheet" aria-label="Meet Betaal"><h2>I'm Betaal. What are you reading?</h2><p>A novel, an article, how something works. Read a page, then tell me what you remember and I'll draw it. Forget a bit? I'll make it up.</p>
-    <button class="go">Try a story</button><button class="ghost" id="fact">Try how a web page loads</button><button class="link close">Bring my own page</button></div>`,
+    <button class="go">Try a story</button><button class="ghost" id="fact">Try how a web page loads</button><button class="link close">Bring my own page</button>${canSignIn() ? '<button class="link" id="back">Been here before? Sign in</button>' : ""}</div>`,
   );
   const met = () => {
     me.met = true;
@@ -587,6 +588,11 @@ function welcome(s, tryIt) {
     met();
     tryIt("story")(event);
   };
+  if ($("#back", sheet))
+    $("#back", sheet).onclick = () => {
+      met();
+      signIn(s, cover);
+    };
   $("#fact", sheet).onclick = (event) => {
     met();
     tryIt("tech")(event);
