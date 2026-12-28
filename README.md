@@ -27,7 +27,8 @@ Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 10. **Still remember yesterday?** Pages come back after a day, then three, then a week, with one panel wrong: "Yesterday you told me Father Wolf said it was time to sleep. Right?" Put him straight and the real panel returns. Miss one and he brings back that same detail the next day, wrong in a new way, until you get it right.
 11. **He gets to know you.** Everyone who reads on your phone has their own profile, books and night road. Betaal notices what you skip and asks about that first, doesn't explain the same word twice, starts in the language you prefer, and brings up what you argued before. You can see everything he remembers and make him forget any of it. It stays on your phone.
 12. **Hear it in your own voice.** Lend Betaal 14 seconds of your voice and he'll read your finished comic with it, in English or any of the ten languages. The recording is never saved.
-13. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
+13. **Argue with him live.** Finish a comic and call Betaal. He picks up, tells you that you've got it all wrong, and you have 3 minutes to change his mind. Calls go through Sarvam, which keeps a recording, and he says so before you ring.
+14. **Read together.** A club's pages add up to one comic, which opens for everyone when it's full. No spoilers: a friend's page stays shut until you've told that one too.
 
 There are no tests, scores to beat or streaks to lose.
 
@@ -44,6 +45,7 @@ There are no tests, scores to beat or streaks to lose.
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
 | **Content Studio** (instant voice cloning) | Reads your finished comic in your own voice, in English or any of the 10 languages. The recording is used once and never saved |
 | **Managed Agents** | Goes and fetches your next book: searches the web for one that suits what you have read and said, and brings back a free legal copy when there is one ([`errand.py`](app/errand.py)) |
+| **Voice Agents** | Runs the live call: you argue with Betaal about the page out loud, and either of you can cut in. The key stays on the server ([`live.py`](app/live.py)) |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |
 
 No image generator draws your comics. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks. Diagrams are drawn the same way, by [`charts.js`](app/static/charts.js). Betaal himself is 3D smoke, rendered ahead of time into short see-through loops, because it is too heavy to draw live on a phone. Betaal and King Vikram themselves come from one painting. The code cuts them out of it and [`ink.js`](app/static/ink.js) moves them: his hair, smoke, eyes and jaw.
