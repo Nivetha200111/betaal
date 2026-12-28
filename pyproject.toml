@@ -6,6 +6,7 @@ requires-python = ">=3.11"
 dependencies = [
     "fastapi",
     "httpx",
+    "pyjwt[crypto]>=2.15.1",
     "pypdf",
     "python-dotenv",
     "python-multipart",

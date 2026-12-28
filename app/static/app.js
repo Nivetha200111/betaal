@@ -1,6 +1,7 @@
 import { KING_DEFS, NIGHT_DEFS, betaal, king, wake } from "/static/cast.js";
 import { diagram, gapIn } from "/static/charts.js";
 import { DEFS, blank, esc, page, picture, sfx, single } from "/static/kit.js";
+import { together } from "/static/account.js";
 import { Listener, haunting, hush, play, record, unlock } from "/static/audio.js";
 import { TALES, blow, carrying, country, milestones, mist } from "/static/road.js";
 
@@ -19,7 +20,122 @@ for (const old of ["missed", "known", "why"]) delete me[old];
 me.id ??= crypto.randomUUID?.() || String(Math.random()).slice(2);
 me.name ??= "";
 let leaving = false; // Set while another reader is taking over, so this one is not saved on top of them.
-const keep = () => leaving || localStorage.setItem("betaal", JSON.stringify(me));
+const store = () => localStorage.setItem("betaal", JSON.stringify(me));
+const keep = () => {
+  if (leaving) return;
+  if (me.account) me.account.unsaved = true;
+  store();
+  if (me.account) sendSoon();
+};
+
+/* ---------- a shelf that follows its reader, once they sign in with Google ---------- */
+/** Everything but what belongs to this device. */
+const luggage = () => {
+  const { id, account, ...rest } = me;
+  return rest;
+};
+/** Swaps in a shelf from their account, keeping this device's own details. */
+function unpack(shelf, rev, unsaved = false) {
+  const { id, account } = me;
+  Object.assign(me, { books: [], now: "", weeks: {}, member: "", road: null, name: "" }, shelf, { id, account: { ...account, rev, unsaved } });
+  me.mind = { ...blankMind(), ...me.mind };
+  store();
+}
+let posting = 0;
+const sendSoon = () => {
+  clearTimeout(posting);
+  posting = setTimeout(() => send().catch(() => {}), 1500); // No signal? It goes with the next page, or next time they open Betaal.
+};
+/** Saves the shelf to their account. If another device saved first, the two are put together and sent again. */
+async function send(goes = 3) {
+  clearTimeout(posting);
+  if (!me.account?.unsaved || me.account.asleep) return;
+  me.account.unsaved = false;
+  try {
+    me.account.rev = (await api("account", { who: me.account.who, rev: me.account.rev, shelf: luggage() }, { method: "PUT" })).rev;
+    store();
+  } catch (error) {
+    me.account.unsaved = true;
+    if (error.status === 409 && error.problem.rev && goes) {
+      unpack(together(luggage(), error.problem.shelf || {}), error.problem.rev, true);
+      return send(goes - 1);
+    }
+    if (error.status === 401) me.account.asleep = true; // Signed out by time. Their profile offers to sign in again.
+    store();
+    throw error;
+  }
+}
+/** When Betaal opens: whatever was read on another device since. */
+async function catchUp() {
+  if (!me.account || me.account.asleep) return;
+  try {
+    const { who, shelf, rev } = await api("account", null, { method: "GET" });
+    if (who !== me.account.who) me.account.asleep = true;
+    else if (rev !== me.account.rev && shelf) unpack(me.account.unsaved ? together(luggage(), shelf) : shelf, rev, me.account.unsaved);
+    else if (!rev) me.account = { who, rev: 0, unsaved: true };
+  } catch (error) {
+    if (error.status === 401) me.account.asleep = true;
+  }
+  store();
+  if (me.account.unsaved) sendSoon();
+}
+/** Google doesn't allow its sign-in inside other apps, so the Android app leaves it out. */
+const canSignIn = () => hello.google && !("BetaalApp" in window);
+let google = null;
+const googleKit = () =>
+  (google ??= new Promise((ready, fail) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.onload = () => ready(window.google.accounts.id);
+    script.onerror = () => {
+      google = null;
+      script.remove();
+      fail(new Error("I couldn't reach Google. Try again."));
+    };
+    document.head.append(script);
+  }));
+function signIn(s, next) {
+  const sheet = popUp(
+    s,
+    `<div class="sheet" aria-label="Keep my shelf everywhere"><h2>Keep my shelf everywhere</h2><p>Sign in, and your books, your comics and what I remember about you turn up on any phone or computer you use.</p>
+    <div id="google"></div><p class="fine">I don't keep your name, email or picture from Google. <a href="/privacy" target="_blank">What I do keep</a></p><button class="link">Not now</button></div>`,
+  );
+  $(".link", sheet).onclick = () => shut(s);
+  $(".link", sheet).focus();
+  googleKit()
+    .then((kit) => {
+      if (!sheet.isConnected) return;
+      kit.initialize({
+        client_id: hello.google,
+        callback: async ({ credential }) => {
+          try {
+            const { who, shelf, rev } = await api("account", { credential });
+            const twin = others().find((one) => one.account?.who === who);
+            if (twin && me.account?.who !== who) return become({ ...twin, account: { ...twin.account, asleep: false } }); // That's another reader of this phone.
+            if (me.account && me.account.who !== who) throw new Error("That's a different Google account from last time. Pick the other one.");
+            me.account = { who, rev, unsaved: true };
+            unpack(shelf ? together(luggage(), shelf) : luggage(), rev, true);
+            if (sheet.isConnected) shut(s);
+            await send().catch(() => {});
+            toast(me.account.unsaved ? "You're in. I'll save your shelf when the signal's better." : "You're in. Your shelf is safe with me.");
+            next();
+          } catch (error) {
+            toast(error.message);
+          }
+        },
+      });
+      kit.renderButton($("#google", sheet), { theme: "outline", size: "large", text: "signin_with", shape: "rectangular", width: 260 });
+    })
+    .catch((error) => toast(error.message));
+}
+/** Saves everything, then takes the shelf off this device. It waits in their account. */
+async function signOut() {
+  if (!me.account.asleep) {
+    await send();
+    await api("account/out");
+  }
+  become(others()[0] || {}, false);
+}
 
 /* ---------- the readers of this phone, and what Betaal remembers about each ---------- */
 const MOST_READERS = 6;
@@ -156,6 +272,7 @@ async function api(path, body, { method = "POST", raw = false } = {}) {
   const problem = await response.json().catch(() => ({}));
   const error = new Error(typeof problem.detail === "string" ? problem.detail : "Something broke. Try again.");
   error.stage = problem.stage;
+  Object.assign(error, { status: response.status, problem });
   throw error;
 }
 
@@ -511,13 +628,14 @@ function shelf() {
         return `<button class="card ${book.title === me.now ? "me" : ""}" data-i="${i}"><span class="art">${last ? picture(last.panels[0]) : `<span class="new">${esc(book.title.slice(0, 1))}</span>`}</span><b>${esc(book.title)}</b><small>${book.pages.length ? pagesOf(book) : "Just started"}</small></button>`;
       })
       .join("")}</div>` : ""}
-    ${hanging("look", me.books.length ? "What are we reading next?" : "Nothing up there yet! Every book you tell me about turns into a comic.")}</div>${hello.errand ? '<button class="ghost wide" id="fetch">Fetch my next book</button>' : ""}<button class="go">New book</button>`,
+    ${hanging("look", me.books.length ? "What are we reading next?" : "Nothing up there yet! Every book you tell me about turns into a comic.")}</div>${canSignIn() && (!me.account || me.account.asleep) ? `<button class="link" id="in">${me.books.length ? "Keep my shelf everywhere" : "Already have a shelf? Sign in"}</button>` : ""}${hello.errand ? '<button class="ghost wide" id="fetch">Fetch my next book</button>' : ""}<button class="go">New book</button>`,
   );
   $$(".card", s).forEach((card) => {
     card.onclick = () => story(me.books[card.dataset.i]);
   });
   $(".go", s).onclick = () => ask(s);
   if ($("#fetch", s)) $("#fetch", s).onclick = () => errand(s);
+  if ($("#in", s)) $("#in", s).onclick = () => signIn(s, shelf);
 }
 
 const MOODS = ["Something funny", "A ghost story", "Something short", "Something true", "By an Indian writer"];
@@ -702,10 +820,11 @@ function profile() {
     <p class="count"><b>${pages}</b> ${pages === 1 ? "page" : "pages"} told <b>${me.books.length}</b> ${me.books.length === 1 ? "book" : "books"}</p>
     <h2>What Betaal remembers about you</h2>
     ${known.length ? `<ul>${known.map(({ text }, i) => `<li><span>${text}</span><button class="link" data-i="${i}">Forget</button></li>`).join("")}</ul>` : "<p>Nothing yet. Tell me a few pages, and I'll notice what you skip, what you ask about and what you believe.</p>"}
-    <p class="fine">This stays on this ${DESK.matches ? "computer" : "phone"}. It goes along with a page while you read it, and isn't kept anywhere else.</p></div>
+    <p class="fine">${me.account ? "This is saved to your account, so it's on every device you sign in on." : `This stays on this ${DESK.matches ? "computer" : "phone"}. It goes along with a page while you read it, and isn't kept anywhere else.`}</p></div>
     <div class="in"><h2>Who's reading?</h2><div class="who"><button class="btn on" id="name">${esc(me.name || "Add your name")}</button>${others()
       .map((one, i) => `<button class="btn" data-reader="${i}">${esc(one.name || "Someone")}</button>`)
       .join("")}${others().length < MOST_READERS - 1 ? '<button class="btn" id="add">+ Add a reader</button>' : ""}</div>
+    ${me.account && !me.account.asleep ? '<h2>Your shelf is saved</h2><button class="ghost wide" id="out">Sign out</button>' : canSignIn() ? `<h2>${me.account ? "You've been signed out" : "Read on more than one device?"}</h2><button class="ghost wide" id="in">${me.account ? "Sign in again" : "Keep my shelf everywhere"}</button>` : ""}
     <button class="link" id="forget">Forget me and my books</button></div></div>`,
   );
   $$("li .link", s).forEach((button) => {
@@ -715,6 +834,8 @@ function profile() {
       profile();
     };
   });
+  if ($("#in", s)) $("#in", s).onclick = () => signIn(s, profile);
+  if ($("#out", s)) $("#out", s).onclick = () => busy($("#out", s), signOut, "Saving first...");
   $("#name", s).onclick = () => callMe(s, profile);
   $$("[data-reader]", s).forEach((button) => {
     button.onclick = () => become(others()[button.dataset.reader]);
@@ -726,9 +847,17 @@ function profile() {
     const next = others()[0];
     const sheet = popUp(
       s,
-      `<div class="sheet" aria-label="Forget everything?"><h2>Forget ${esc(me.name || "you")}?</h2><p>This deletes ${pages} ${pages === 1 ? "page" : "pages"} of comics and everything I remember. It can't be undone.</p><button class="go">Delete it all</button><button class="link">Keep it</button></div>`,
+      `<div class="sheet" aria-label="Forget everything?"><h2>Forget ${esc(me.name || "you")}?</h2><p>This deletes ${pages} ${pages === 1 ? "page" : "pages"} of comics and everything I remember${me.account ? ", on every device" : ""}. It can't be undone.</p><button class="go">Delete it all</button><button class="link">Keep it</button></div>`,
     );
-    $(".go", sheet).onclick = () => become(next || {}, false);
+    $(".go", sheet).onclick = () =>
+      busy($(".go", sheet), async () => {
+        if (me.account) {
+          if (me.account.asleep) throw new Error("Sign in again first, so I can delete your account's copy too.");
+          clearTimeout(posting);
+          await api("account", null, { method: "DELETE" });
+        }
+        become(next || {}, false);
+      });
     $(".link", sheet).onclick = () => shut(s);
     $(".link", sheet).focus();
   };
@@ -1669,6 +1798,7 @@ try {
 } catch (error) {
   toast(error.message);
 }
+await Promise.race([catchUp(), new Promise((late) => setTimeout(late, 3000))]);
 if (!(me.language in hello.languages)) me.language = Object.keys(hello.languages)[0];
 receive();
 if (invited && !me.member) club();

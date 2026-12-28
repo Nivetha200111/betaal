@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import links, passage, reader, scenes
+from .accounts import STAYS, AccountError, Accounts, Google
 from .brain import GLOAT, HUSH, SAMPLE, Brain, DemoBrain, ended
 from .budget import Budget, SpentError, visitor, visitor_from
 from .clubs import ClubError, Clubs
@@ -44,6 +45,7 @@ TROUBLE = {
     "live": "I can't come down for a chat right now. Try again in a bit.",
 }
 LIVE_HOST = "wss://apps.sarvam.ai"
+LOCAL = ("localhost", "127.0.0.1")
 CSP = (
     "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src https://fonts.gstatic.com data:; connect-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; "
@@ -105,6 +107,16 @@ class RecallAsk(BaseModel):
     mind: str = Field("", max_length=6000)
 
 
+class SignIn(BaseModel):
+    credential: str = Field(min_length=20, max_length=5000)
+
+
+class Save(BaseModel):
+    who: str = Field(max_length=64)
+    rev: int = Field(ge=0)
+    shelf: dict
+
+
 class ErrandAsk(BaseModel):
     """What Betaal knows about a reader when they send him for their next book."""
 
@@ -125,12 +137,19 @@ class ShareAsk(BaseModel):
 Clip = Annotated[UploadFile | None, File()]
 Typed = Annotated[str, Form(max_length=2000)]
 Mind = Annotated[str, Form(max_length=6000)]  # What the phone remembers about this reader. See reader.py.
+# What Google's sign-in button needs, and nothing more.
+GSI = "https://accounts.google.com/gsi/"
+CSP_GOOGLE = (
+    CSP.replace("style-src 'self'", f"style-src 'self' {GSI}style").replace("connect-src 'self'", f"connect-src 'self' {GSI}")
+    + f"; script-src 'self' {GSI}client; frame-src {GSI}"
+)
 Member = Annotated[str, Header(alias="X-Member")]
+Device = Annotated[str, Cookie(alias="betaal_device")]
 
 
 def create_app(
     brain: Brain | None = None, clubs: Clubs | None = None, budget: Budget | None = None, live: Live | None = None,
-    errand: Errand | None = None,
+    errand: Errand | None = None, google: Google | None = None, accounts: Accounts | None = None,
 ) -> FastAPI:
     load_dotenv()
     folder = Path(os.getenv("DATA_DIR", "data"))
@@ -142,6 +161,9 @@ def create_app(
         folder / "budget.db", float(os.getenv("DAILY_CREDITS", "80")), float(os.getenv("VISITOR_CREDITS", "30"))
     )
     live = live or Live.from_env()
+    client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
+    google = google or (Google(client_id) if client_id else None)  # Without it, sign-in simply isn't offered.
+    accounts = accounts or Accounts(folder / "accounts.db" if google and folder.is_dir() else ":memory:")
     # Live chats have their own cap, so they can never use up the credits everything else needs.
     chats = Budget(purse if live else ":memory:", float(os.getenv("LIVE_CREDITS", "105")), PRICE * 2)
     if brain is None:
@@ -162,6 +184,7 @@ def create_app(
         yield
         await brain.close()
         clubs.close()
+        accounts.close()
         budget.close()
         chats.close()
         if errand:
@@ -176,15 +199,20 @@ def create_app(
         address = request.headers.get(address_header, "") if address_header else ""
         visitor.set(visitor_from(address or (request.client.host if request.client else "")))
         size = request.headers.get("content-length", "")
-        if request.method == "POST" and not size.isdigit():
+        if request.method in ("POST", "PUT") and not size.isdigit():
             response = JSONResponse({"detail": "Say how big that is"}, 411)
         elif size.isdigit() and int(size) > MAX_REQUEST_BYTES:
             response = JSONResponse({"detail": "That file is too big. One page is plenty."}, 413)
         else:
             response = await call_next(request)
-        response.headers["Content-Security-Policy"] = CSP.replace("connect-src", f"connect-src {LIVE_HOST}") if live else CSP
+        rules = CSP_GOOGLE if google else CSP
+        response.headers["Content-Security-Policy"] = rules.replace("connect-src", f"connect-src {LIVE_HOST}") if live else rules
         response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        # Google's button checks which site it is on, so it has to be told the site's address, though never the page's.
+        here = request.url.hostname in LOCAL
+        response.headers["Referrer-Policy"] = (
+            "no-referrer" if not google else "no-referrer-when-downgrade" if here else "strict-origin-when-cross-origin"
+        )
         response.headers["Permissions-Policy"] = "microphone=(self), camera=(self)"
         response.headers.setdefault("Cache-Control", "no-cache")
         return response
@@ -201,6 +229,10 @@ def create_app(
     @app.exception_handler(ClubError)
     async def club_trouble(_: Request, error: ClubError):
         return JSONResponse({"detail": str(error)}, 409)
+
+    @app.exception_handler(AccountError)
+    async def account_trouble(_: Request, error: AccountError):
+        return JSONResponse({"detail": str(error)}, error.status)
 
     def game_of(game_id: str) -> Game:
         game = games.get(game_id)
@@ -229,7 +261,47 @@ def create_app(
 
     @app.get("/api/hello")
     async def hello():
-        return {"demo": brain.demo, "live": bool(live), "errand": bool(errand), "languages": {code: name for code, (name, _) in LANGUAGES.items()}}
+        return {
+            "demo": brain.demo, "live": bool(live), "errand": bool(errand), "google": google.client_id if google else "",
+            "languages": {code: name for code, (name, _) in LANGUAGES.items()},
+        }
+
+    @app.post("/api/account")
+    async def sign_in(ask: SignIn, request: Request, response: Response):
+        """Turns Google's word for who this is into their shelf, on this device."""
+        if not google:
+            raise HTTPException(404, "Signing in isn't set up here")
+        who = await google.who(ask.credential)
+        response.set_cookie(
+            "betaal_device", accounts.sign_in(who), max_age=STAYS, path="/api/account", httponly=True, samesite="lax",
+            secure=request.url.hostname not in LOCAL,
+        )
+        return accounts.shelf(who)
+
+    @app.get("/api/account")
+    async def my_shelf(device: Device = ""):
+        return accounts.shelf(accounts.reader(device))
+
+    @app.put("/api/account")
+    async def save_shelf(ask: Save, device: Device = ""):
+        """Saves the shelf. If another device got there first, it hands back what that one saved, to be put together."""
+        who = accounts.reader(device)
+        if ask.who != who:  # Someone else has signed in on this browser since.
+            raise AccountError("Someone else is signed in here. Sign in again.")
+        rev = await asyncio.to_thread(accounts.save, who, ask.shelf, ask.rev)
+        return {"rev": rev} if rev else JSONResponse(accounts.shelf(who), 409)
+
+    @app.post("/api/account/out")
+    async def sign_out(response: Response, device: Device = ""):
+        accounts.sign_out(device)
+        response.delete_cookie("betaal_device", path="/api/account")
+        return {}
+
+    @app.delete("/api/account")
+    async def forget_me(response: Response, device: Device = ""):
+        accounts.forget(accounts.reader(device))
+        response.delete_cookie("betaal_device", path="/api/account")
+        return {}
 
     @app.post("/api/passages")
     async def new_passage(
@@ -556,6 +628,10 @@ def create_app(
     @app.get("/try")
     async def first_time_reader():
         return FileResponse(STATIC / "try.html")
+
+    @app.get("/privacy")
+    async def privacy():
+        return FileResponse(STATIC / "privacy.html")
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

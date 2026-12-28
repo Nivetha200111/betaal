@@ -72,8 +72,9 @@ Phones only allow the microphone on `https` pages, so use a tunnel or a deployed
 | `VISITOR_CREDITS` | 30 | Most credits one connection can spend in a day |
 | `VISITOR_HEADER` | none | The header your host puts the visitor's address in, such as `X-Real-IP` |
 | `SARVAM_AGENT_KEY`, `_ORG`, `_WORKSPACE`, `_ID` | none | A Sarvam Voice Agents key and agent, for the live call with Betaal. Without them the button is hidden |
+| `GOOGLE_CLIENT_ID` | none | A Google sign-in ID, so readers can keep their shelf on every device. Without it sign-in is hidden |
 | `LIVE_CREDITS` | 105 | Most credits live calls can spend in a day, counted apart from everything else. A call counts as 10.5 |
-| `DATA_DIR` | `data` | Where club pages and the day's spending are saved |
+| `DATA_DIR` | `data` | Where club pages, signed-in readers' shelves and the day's spending are saved |
 
 Run the tests with `uv run pytest`.
 
@@ -95,6 +96,6 @@ Run one copy only, because the page someone is on lives in that server's memory.
 - **Passages aren't saved.** They stay in memory and are dropped when you finish the page, or after an hour. Recordings aren't saved either, and nor are visitors' addresses. Both are sent to Sarvam to be processed.
 - **Full comic pages stay with you.** Sharing sends one panel with the book's name on it. It points people to the book and doesn't replace it.
 - **Clubs never see the book's text.** They see your telling, your points and a panel.
-- **Your books and their comics stay in your browser.**
+- **Your books and their comics stay in your browser**, unless you choose to sign in with Google. Then your shelf is saved on the server too, so your other devices can open it. No name, email or picture from Google is kept, and "Forget me and my books" deletes the saved copy.
 
 The story sample is from Leo Tolstoy's *How Much Land Does a Man Need?*, translated by Louise and Aylmer Maude (1906) and shortened a little. It is in the public domain. The tech sample is our own.
