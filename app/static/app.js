@@ -1255,7 +1255,7 @@ function finished() {
     ${hello.demo ? "" : '<button class="ghost wide" id="lend">Read it in my voice</button>'}${hello.live && result.argues ? '<button class="ghost wide" id="call">Argue with him live</button>' : ""}<button class="go">Keep reading</button>`,
   );
   // On a desktop his moon ends where the title starts, however long the title is.
-  new ResizeObserver(() => s.style.setProperty("--note", `${$(".note", s).offsetTop}px`)).observe(s);
+  new ResizeObserver(() => s.style.setProperty("--note-top", `${$(".note", s).offsetTop}px`)).observe(s);
   if ($("#call", s)) $("#call", s).onclick = () => call(s);
   if ($("#lend", s)) $("#lend", s).onclick = () => lend(s);
   s.classList.toggle("captioned", Boolean(result.chart) || result.panels.some((panel) => panel.cap)); // Keeps him off the words.

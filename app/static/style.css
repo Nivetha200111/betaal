@@ -387,7 +387,7 @@ body:has(.sheet) #toast { top: calc(18px + env(safe-area-inset-top)); bottom: au
   #gap .low .go { margin-right: 190px; }
   #gap .crown { right: 0; bottom: -70px; width: 213px; }
 
-  #page > .pal { top: 84px; right: 28px; width: calc(50% - 54px); height: calc(var(--note, 100%) - 92px); display: grid; justify-items: center; overflow: hidden; background: radial-gradient(circle closest-side, #dfb859 97%, #0000 98%); }
+  #page > .pal { top: 84px; right: 28px; width: calc(50% - 54px); height: calc(var(--note-top, 100%) - 92px); display: grid; justify-items: center; overflow: hidden; background: radial-gradient(circle closest-side, #dfb859 97%, #0000 98%); }
   #page > .pal .betaal, #page > .pal canvas { width: auto; height: 100%; min-height: 0; }
   #page .bar { padding-right: 0; }
   #page .note { margin-top: auto; font-size: 19px; }
@@ -460,7 +460,7 @@ body:has(.sheet) #toast { top: calc(18px + env(safe-area-inset-top)); bottom: au
   .talk .side .btn { height: 58px; }
   #gap .hang { max-height: none; }
   #gap .bubble { max-height: 200px; font-size: 26px; }
-  #page > .pal { top: 74px; height: calc(var(--note, 100%) - 80px); }
+  #page > .pal { top: 74px; height: calc(var(--note-top, 100%) - 80px); }
   .minute .moon { width: 46vh; height: 46vh; margin: -23vh 0 0 -23vh; }
   .minute .pal { width: 37vh; margin-top: -6px; }
   .minute .say { top: 12%; left: calc(50% + 21vh); }
