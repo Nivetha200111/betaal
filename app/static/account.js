@@ -21,6 +21,8 @@ export function together(mine, theirs) {
   }
   const [a, b] = [mine.mind || {}, theirs.mind || {}];
   const both = (key, most) => [...new Set([...(b[key] || []), ...(a[key] || [])])].slice(-most);
+  // Books he brought: the newest answer about each one counts.
+  const brought = [...new Map([...(b.brought || []), ...(a.brought || [])].map((one) => [one.title.toLowerCase(), one])).values()].slice(-20);
   const kinds = { ...b.kinds };
   for (const [kind, seen] of Object.entries(a.kinds || {})) if (!kinds[kind] || seen[0] >= kinds[kind][0]) kinds[kind] = seen;
   const weeks = { ...theirs.weeks };
@@ -42,6 +44,8 @@ export function together(mine, theirs) {
       kinds,
       knows: both("knows", 60),
       views: both("views", 6),
+      brought,
+      taste: a.taste || b.taste || "",
       asked: Math.max(a.asked || 0, b.asked || 0),
       pages: Math.max(a.pages || 0, b.pages || 0),
     },

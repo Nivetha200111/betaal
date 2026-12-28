@@ -44,7 +44,7 @@ There are no tests, scores to beat or streaks to lose.
 | **Sarvam Prism** | Tells a story from an idea, picks the kind of diagram, checks which way each yes/no arrow goes, works out which parts you told, and decides if your reason beats Betaal |
 | **Mayura** | Helps Prism follow mixed languages, and puts explanations into Tamil, Hindi, Telugu, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi or Odia |
 | **Content Studio** (instant voice cloning) | Reads your finished comic in your own voice, in English or any of the 10 languages. The recording is used once and never saved |
-| **Managed Agents** | Goes and fetches your next book: searches the web for one that suits what you have read and said, and brings back a free legal copy when there is one ([`errand.py`](app/errand.py)) |
+| **Managed Agents** | Goes and fetches your next book: works out your taste from your shelf, what you said and which books you turned down, searches the web for one that fits it and what you ask for, and brings back a free legal copy when there is one ([`errand.py`](app/errand.py)) |
 | **Voice Agents** | Runs the live call: you argue with Betaal about the page out loud, and either of you can cut in. The key stays on the server ([`live.py`](app/live.py)) |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |
 

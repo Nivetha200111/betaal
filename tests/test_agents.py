@@ -100,7 +100,7 @@ def test_he_comes_back_with_a_book_and_the_errand_is_forgotten():
     errand, calls = fetcher(BOOK)
     client = app(errand=errand)
     found = client.post("/api/errand", json={"read": ["Crime and Punishment", "<b>"], "mood": "a ghost story", "mind": "{}"})
-    assert found.json() == BOOK | {"title": "Indian Ghost Stories"}
+    assert found.json() == BOOK | {"title": "Indian Ghost Stories", "because": "", "taste": ""}
     sent = next(body for method, path, body in calls if path == "/v1/responses")
     said = json.loads(sent)["message"]["parts"][0]["text"]
     assert "Crime and Punishment" in said and "a ghost story" in said and "<" not in said
@@ -111,6 +111,35 @@ def test_the_agent_is_made_once():
     errand, calls = fetcher(BOOK, known=[{"id": "old", "name": errands.NAME}])
     assert asyncio.run(errand.agent()) == "old"
     assert [call[:2] for call in calls] == [("GET", "/v2/agents")]
+
+
+def test_he_goes_with_the_whole_shelf_and_every_wish():
+    errand, calls = fetcher(BOOK | {"because": "crime and punishment", "taste": "You like guilt."})
+    ask = {
+        "read": [{"title": "Crime and Punishment", "pages": 6, "about": "He pawns a <b>watch.", "now": True}, {"title": "Dracula", "pages": 1}],
+        "brought": [{"title": "War and Peace", "author": "Leo Tolstoy", "said": "turned it down: too long"}],
+        "moods": ["Something short", "A ghost story"], "mood": "set in Bengal", "mind": json.dumps({"views": ["Guilt is worse than prison."]}),
+    }
+    found = app(errand=errand).post("/api/errand", json=ask).json()
+    assert found["because"] == "Crime and Punishment" and found["taste"] == "You like guilt."
+    said = json.loads(next(body for _, path, body in calls if path == "/v1/responses"))["message"]["parts"][0]["text"]
+    for part in ("told you 6 pages", "reading it now", "watch", "told you 1 page of it", "too long", "Something short; A ghost story; set in Bengal", "Guilt is worse"):
+        assert part in said
+    assert "<" not in said
+
+
+def test_he_never_names_a_book_that_is_not_on_the_shelf():
+    errand, _ = fetcher(BOOK | {"because": "Hamlet", "taste": "You like kings."})
+    found = asyncio.run(errand.run("x", ["Dracula"]))
+    assert found["because"] == "" and found["taste"] == ""  # One book is too few to know a taste.
+
+
+def test_a_book_they_know_sends_him_out_again():
+    errand, calls = fetcher(BOOK)
+    with pytest.raises(SarvamError):
+        asyncio.run(errand.run("x", [], ["The Indian Ghost Stories (1917)"]))
+    assert [path for _, path, _ in calls].count("/v1/responses") == 2
+    assert calls[-1][:2] == ("DELETE", "/v1/conversations/one")
 
 
 @pytest.mark.parametrize("page", [404, 302])

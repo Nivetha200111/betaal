@@ -148,7 +148,7 @@ function become(reader, stay = true) {
   localStorage.setItem("betaal", JSON.stringify(reader));
   location.replace(location.pathname);
 }
-const blankMind = () => ({ kinds: {}, knows: [], views: [], tongues: [], asked: 0, pages: 0 });
+const blankMind = () => ({ kinds: {}, knows: [], views: [], tongues: [], asked: 0, pages: 0, brought: [], taste: "" });
 me.mind = { ...blankMind(), ...me.mind };
 /** The kinds of things this reader skips more than a third of the time, worst first. */
 const misses = () =>
@@ -647,35 +647,58 @@ function shelf() {
 const MOODS = ["Something funny", "A ghost story", "Something short", "Something true", "By an Indian writer"];
 const AWAY = ["Off I go. Don't touch my tree.", "Asking a very old librarian...", "She says shhh.", "Sniffing the dusty shelves...", "Found one! No, too soggy.", "Nearly back. My arms are full."];
 
+const NOPES = ["I've read it", "Too long", "Too serious", "Not my kind of book"];
+/** The shelf as Betaal reads it: what each book was about, and how much of it he was told. Trying the samples isn't taste. */
+function readSoFar() {
+  const real = me.books.filter((book) => !book.pages.length || book.pages.some((page) => !page.sample));
+  return (real.length ? real : me.books)
+    .map((book) => ({ book, last: book.pages.at(-1)?.at || "" }))
+    .sort((a, b) => (a.last < b.last ? -1 : a.last > b.last ? 1 : 0))
+    .slice(-20)
+    .map(({ book }) => {
+      const about = book.pages.slice(-3).map((page) => (book.title === ARTICLES ? `${page.title}. ` : "") + (page.recap || page.said || ""));
+      return { title: book.title, pages: book.pages.length, about: about.join(" ").slice(0, 300), now: book.title === me.now };
+    });
+}
+/** Remembers a book he brought, and what the reader made of it. */
+function made(found, said) {
+  const rest = (me.mind.brought || []).filter((one) => one.title !== found.title);
+  me.mind.brought = [...rest, { title: found.title.slice(0, 120), author: found.author.slice(0, 80), said }].slice(-20);
+  keep();
+}
+
 /** Betaal goes and finds the reader's next book, somewhere on the internet. */
-function errand(s, mood = "") {
+function errand(s, moods = [], wish = "", noted = "") {
+  const ask = `${noted ? "Noted. " : me.books.length ? "I've been through your shelf. " : ""}What do you fancy? Pick a few, or let me choose.`;
   const sheet = popUp(
     s,
-    `<div class="sheet errand" aria-label="Fetch my next book"><h2>Fetch my next book</h2><p>I'll go looking and bring back one. What are you in the mood for?</p>
-    <div class="moods">${MOODS.map((one) => `<button class="link" aria-pressed="${one === mood}">${one}</button>`).join("")}</div>
-    <input type="text" maxlength="80" aria-label="Or say it your way" placeholder="Or say it your way" value="${esc(MOODS.includes(mood) ? "" : mood)}">
+    `<div class="sheet errand" aria-label="Fetch my next book"><h2>Fetch my next book</h2><p>${ask}</p>
+    ${me.mind.taste ? `<p class="guess">My guess: ${esc(me.mind.taste.replace(/^You/, "you"))}</p>` : ""}
+    <div class="moods">${MOODS.map((one) => `<button class="link" aria-pressed="${moods.includes(one)}">${one}</button>`).join("")}</div>
+    <input type="text" maxlength="120" aria-label="Anything else you want" placeholder="Anything else? Say it your way" value="${esc(wish)}">
     <button class="go">Off you go!</button><button class="link shut">Close</button></div>`,
   );
   const [box, go] = [$("input", sheet), $(".go", sheet)];
-  const pick = (chosen) => $$(".moods button", sheet).forEach((one) => one.setAttribute("aria-pressed", one === chosen));
-  $$(".moods button", sheet).forEach((one) => (one.onclick = () => (pick(one), (box.value = ""))));
-  box.oninput = () => pick(null);
+  $$(".moods button", sheet).forEach((one) => (one.onclick = () => one.setAttribute("aria-pressed", one.getAttribute("aria-pressed") !== "true")));
   box.onkeydown = (event) => {
     if (event.key === "Enter") go.click();
   };
   $(".shut", sheet).onclick = () => shut(s);
   go.onclick = () =>
     busy(go, async () => {
-      const wish = box.value.trim() || $('.moods [aria-pressed="true"]', sheet)?.textContent || "";
+      const chosen = $$('.moods [aria-pressed="true"]', sheet).map((one) => one.textContent);
+      const mood = box.value.trim();
       let i = 0;
       $("p", sheet).textContent = AWAY[0];
       sheet.classList.add("away");
       const clock = setInterval(() => ($("p", sheet).textContent = AWAY[Math.min(++i, AWAY.length - 1)]), 5000);
       try {
-        const found = await api("errand", { read: me.books.map((book) => book.title).slice(-20), mood: wish, mind: mind() });
-        if (sheet.isConnected) fetched(s, found, wish);
+        const found = await api("errand", { read: readSoFar(), brought: me.mind.brought || [], moods: chosen, mood, mind: mind() });
+        if (found.taste) me.mind.taste = found.taste.slice(0, 120);
+        made(found, "not decided yet");
+        if (sheet.isConnected) fetched(s, found, chosen, mood);
       } catch (error) {
-        $("p", sheet).textContent = "That didn't work. What are you in the mood for?";
+        $("p", sheet).textContent = "That didn't work. What do you fancy?";
         throw error;
       } finally {
         clearInterval(clock);
@@ -685,21 +708,39 @@ function errand(s, mood = "") {
 }
 
 /** What he came back with. */
-function fetched(s, found, mood) {
+function fetched(s, found, moods, wish) {
   const sheet = popUp(
     s,
-    `<div class="sheet errand" aria-label="Your next book"><h2>${esc(found.title)}</h2><p class="by">by ${esc(found.author)}</p><blockquote>${esc(found.why)}</blockquote>
+    `<div class="sheet errand" aria-label="Your next book"><h2>${esc(found.title)}</h2><p class="by">by ${esc(found.author)}</p>${found.because ? `<p class="because">Because you read <b>${esc(found.because)}</b></p>` : ""}<blockquote>${esc(found.why)}</blockquote>
     ${found.dare ? `<p><b>${esc(found.dare)}</b></p>` : ""}
-    <button class="go">Put it on my shelf</button>${found.link ? `<a class="ghost" href="${esc(found.link)}" target="_blank" rel="noopener noreferrer">Read it free</a>` : ""}
-    <button class="ghost" id="other">Not this one</button><button class="link shut">Close</button></div>`,
+    <button class="go">Put it on my shelf</button><div class="pair">${found.link ? `<a class="ghost" href="${esc(found.link)}" target="_blank" rel="noopener noreferrer">Read it free</a>` : ""}<button class="ghost" id="other">Not this one</button></div><button class="link shut">Close</button></div>`,
   );
   $(".go", sheet).onclick = () => {
+    made(found, "put it on their shelf");
     open(found.title);
     cover();
   };
-  $("#other", sheet).onclick = () => errand(s, mood);
+  $("#other", sheet).onclick = () => nope(s, found, moods, wish);
   $(".shut", sheet).onclick = () => shut(s);
   $(".go", sheet).focus();
+}
+
+/** Turning a book down teaches him something, if they say why. */
+function nope(s, found, moods, wish) {
+  const sheet = popUp(
+    s,
+    `<div class="sheet errand" aria-label="What was wrong with it?"><h2>What was wrong with it?</h2><p>Tell me, and I'll choose better.</p>
+    <div class="moods">${NOPES.map((one) => `<button class="link">${one}</button>`).join("")}</div>
+    <button class="ghost" id="just">Just find another</button><button class="link shut">Close</button></div>`,
+  );
+  const again = (said, noted) => {
+    made(found, said);
+    errand(s, moods, wish, noted);
+  };
+  $$(".moods button", sheet).forEach((one, i) => (one.onclick = () => again(i ? `turned it down: ${one.textContent.toLowerCase()}` : "had already read it", true)));
+  $("#just", sheet).onclick = () => again("turned it down");
+  $(".shut", sheet).onclick = () => shut(s);
+  $(".moods button", sheet).focus();
 }
 
 /** Everything told so far, for picking a book back up. */
@@ -814,6 +855,11 @@ function memories() {
         forget: () => delete page.missed[i],
       })),
     mind.knows.length && { text: `Words I've explained, so I won't again: <b>${mind.knows.map(esc).join(", ")}</b>`, forget: () => (mind.knows = []) },
+    mind.taste && { text: `When I pick your next book: <b>${esc(mind.taste)}</b>`, forget: () => (mind.taste = "") },
+    ...mind.brought
+      .filter(({ said }) => said.startsWith("turned it down"))
+      .slice(-4)
+      .map((one) => ({ text: `You turned down <b>${esc(one.title)}</b>${one.said.includes(":") ? `, ${esc(one.said.split(": ")[1])}` : ""}`, forget: () => (mind.brought = mind.brought.filter((other) => other !== one)) })),
     ...mind.views.map((view) => ({ text: `You told me: ${esc(view)}`, forget: () => (mind.views = mind.views.filter((one) => one !== view)) })),
   ].filter(Boolean);
 }
@@ -826,7 +872,7 @@ function profile() {
     <p class="count"><b>${pages}</b> ${pages === 1 ? "page" : "pages"} told <b>${me.books.length}</b> ${me.books.length === 1 ? "book" : "books"}</p>
     <h2>What Betaal remembers about you</h2>
     ${known.length ? `<ul>${known.map(({ text }, i) => `<li><span>${text}</span><button class="link" data-i="${i}">Forget</button></li>`).join("")}</ul>` : "<p>Nothing yet. Tell me a few pages, and I'll notice what you skip, what you ask about and what you believe.</p>"}
-    <p class="fine">${me.account ? "This is saved to your account, so it's on every device you sign in on." : `This stays on this ${DESK.matches ? "computer" : "phone"}. It goes along with a page while you read it, and isn't kept anywhere else.`}</p></div>
+    <p class="fine">${me.account ? "This is saved to your account, so it's on every device you sign in on." : `This stays on this ${DESK.matches ? "computer" : "phone"}. It goes along with a page while you read it, or when I look for a book, and isn't kept anywhere else.`}</p></div>
     <div class="in"><h2>Who's reading?</h2><div class="who"><button class="btn on" id="name">${esc(me.name || "Add your name")}</button>${others()
       .map((one, i) => `<button class="btn" data-reader="${i}">${esc(one.name || "Someone")}</button>`)
       .join("")}${others().length < MOST_READERS - 1 ? '<button class="btn" id="add">+ Add a reader</button>' : ""}</div>

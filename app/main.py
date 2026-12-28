@@ -117,11 +117,30 @@ class Save(BaseModel):
     shelf: dict
 
 
+class Shelved(BaseModel):
+    """One book on the reader's shelf, and how it went."""
+
+    title: str = Field(max_length=60)
+    pages: int = Field(0, ge=0, le=80)
+    about: str = Field("", max_length=300)
+    now: bool = False
+
+
+class Brought(BaseModel):
+    """A book Betaal brought before, and what the reader made of it."""
+
+    title: str = Field(max_length=120)
+    author: str = Field("", max_length=80)
+    said: str = Field("", max_length=30)
+
+
 class ErrandAsk(BaseModel):
     """What Betaal knows about a reader when they send him for their next book."""
 
-    read: list[Annotated[str, Field(max_length=60)]] = Field(default_factory=list, max_length=20)
-    mood: str = Field("", max_length=80)
+    read: list[Annotated[str, Field(max_length=60)] | Shelved] = Field(default_factory=list, max_length=20)
+    brought: list[Brought] = Field(default_factory=list, max_length=20)
+    moods: list[Annotated[str, Field(max_length=30)]] = Field(default_factory=list, max_length=8)
+    mood: str = Field("", max_length=120)
     mind: str = Field("", max_length=6000)
 
 
@@ -567,14 +586,25 @@ def create_app(
             raise SarvamError("key", "needs a Sarvam key")
         budget.check()
         views = reader.read(ask.mind).views
-        read = [title for title in (reader.plain(one, 60) for one in ask.read) if title]
-        about = [
-            f"They have read: {'; '.join(read) or 'nothing yet'}.",
-            f"They once said: {' / '.join(views)}." if views else "",
-            f"In the mood for: {reader.plain(ask.mood, 80) or 'anything good'}.",
-        ]
+        shelf = [Shelved(title=one) if isinstance(one, str) else one for one in ask.read]
+        shelf = [(title, one) for one in shelf if (title := reader.plain(one.title, 60))]
+        brought = [(title, one) for one in ask.brought if (title := reader.plain(one.title, 120))]
+        wishes = [wish for wish in (reader.plain(one, 120) for one in [*ask.moods, ask.mood]) if wish]
+        about = ["Their shelf, oldest first:" if shelf else "Their shelf is empty."]
+        for title, one in shelf:
+            told = f", told you {one.pages} page{'s' * (one.pages != 1)} of it" if one.pages else ""
+            what = reader.plain(one.about, 300)
+            about.append(f"- {title}{told}{', reading it now' if one.now else ''}{f'. What they told you: {what}' if what else ''}")
+        if views:
+            about.append(f"Their own opinions: {' / '.join(views)}")
+        if brought:
+            about.append("Books you brought them before:")
+        for title, one in brought:
+            by, said = reader.plain(one.author, 80), reader.plain(one.said, 30)
+            about.append(f"- {title}{f' by {by}' if by else ''}: {said or 'no answer'}")
+        about.append(f"What they want this time: {'; '.join(wishes) or 'anything they would love'}")
         budget.spend(ERRAND_PRICE)  # The trip costs credits, whether or not he finds anything.
-        return await errand.run("\n".join(filter(None, about)))
+        return await errand.run("\n".join(about), [title for title, _ in shelf], [title for title, _ in brought])
 
     @app.post("/api/today")
     async def today(clips: Annotated[list[UploadFile] | None, File()] = None, text: Typed = ""):
