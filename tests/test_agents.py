@@ -69,7 +69,8 @@ def test_a_live_chat_needs_a_finished_page_and_a_real_address():
     assert client.get(f"/api/live/{finished(client)}/orgs/o/workspaces/w/apps/a/url").status_code == 502
 
 
-def test_without_its_key_the_live_chat_is_not_offered():
+def test_without_its_key_the_live_chat_is_not_offered(monkeypatch):
+    monkeypatch.setenv("SARVAM_AGENT_KEY", "")  # This laptop may have a real one.
     client = app()
     assert client.get("/api/hello").json()["live"] is False
     assert client.post(f"/api/passages/{finished(client)}/live").status_code == 404

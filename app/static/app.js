@@ -1336,6 +1336,7 @@ function call(s) {
       }, 1000);
     }, "Ringing...").then(() => {
       if (!agent) return;
+      if (!$("b", words)) words.textContent = "He's on the line. Go on, tell him he's wrong.";
       sheet.classList.add("on");
       go.classList.add("red");
       go.textContent = "Hang up";
