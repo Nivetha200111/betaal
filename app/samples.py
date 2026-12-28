@@ -38,30 +38,31 @@ def tech_diagram() -> tuple[dict, list[Part]]:
     return {"type": "steps", "title": TECH_TITLE, "kinds": kinds}, parts
 
 
-# The next page of "Mowgli's Brothers" by Rudyard Kipling (1894), in the public domain, a little shortened.
+# How the same story ends: Leo Tolstoy, translated by Louise and Aylmer Maude (1906), in the public domain, a little shortened.
 STORY_TWO = [
-    "“Enter, then, and look,” said Father Wolf stiffly, “but there is no food here.”",
-    "“For a wolf, no,” said Tabaqui, “but for so mean a person as myself a dry bone is a good feast.” He scuttled to the back "
-    "of the cave, where he found the bone of a buck with some meat on it, and sat cracking the end merrily.",
-    "“All thanks for this good meal,” he said, licking his lips. “How beautiful are the noble children! How large are their "
-    "eyes!”",
-    "Now, Tabaqui knew as well as anyone else that there is nothing so unlucky as to compliment children to their faces. "
-    "It pleased him to see Mother and Father Wolf look uncomfortable.",
-    "Then he said spitefully: “Shere Khan, the Big One, has shifted his hunting grounds. He will hunt among these hills for "
-    "the next moon, so he has told me.”",
+    "“The further one goes, the better the land seems,” he thought. He went straight on for a while, and when he looked round, "
+    "the people on the hillock looked like black ants.",
+    "The sun waits for no man, and it was sinking lower and lower. He began running, threw away his coat, his boots, his flask, "
+    "and his cap, and kept only the spade.",
+    "He took a long breath and ran up the hillock. There sat the Chief, laughing and holding his sides. Pahom uttered a cry: "
+    "his legs gave way beneath him, and he fell forward.",
+    "“Ah, what a fine fellow!” exclaimed the Chief. “He has gained much land!” Pahom's servant came running up and tried to "
+    "raise him. But Pahom was dead!",
+    "His servant picked up the spade and dug a grave long enough for Pahom to lie in, and buried him in it. Six feet from his "
+    "head to his heels was all he needed.",
 ]
 _MOMENTS = [
-    ("Father Wolf let Tabaqui in but said there was no food.", "Father Wolf said there was no food.",
-     "What did Father Wolf tell Tabaqui?",
-     {"place": "cave", "who": ["🐺", "🦊"], "mood": "tense"}),
-    ("Tabaqui found a bone at the back of the cave and ate it.", "Tabaqui found a bone.",
-     "What did Tabaqui find in the cave?", {"place": "cave", "who": ["🦊", "🦴"], "sound": "CRUNCH!", "mood": "happy"}),
-    ("Tabaqui said the wolf cubs were beautiful.", "Tabaqui praised the cubs.",
-     "What did Tabaqui say about the cubs?", {"place": "burst", "who": ["🦊", "🐶"], "mood": "happy"}),
-    ("Tabaqui praised the cubs on purpose, because it brings bad luck.", "Praising them was bad luck.",
-     "Why did Tabaqui praise the cubs?", {"place": "night", "who": ["🦊", "😈"], "sound": "HEH HEH!", "mood": "tense"}),
-    ("Tabaqui said Shere Khan was coming to hunt in their hills.", "Shere Khan is coming to hunt here.",
-     "Who is coming to hunt in the hills?", {"place": "mountain", "who": ["🐯"], "sound": "GRRR!", "mood": "angry"}),
+    ("Pahom kept walking, because the land looked better the further he went.", "The land kept looking better.",
+     "Why did Pahom keep walking?", {"place": "day", "who": ["👨‍🌾"], "mood": "happy"}),
+    ("The sun was going down, so Pahom ran and threw away his coat and boots.", "He ran as the sun went down.",
+     "What did Pahom do when the sun was sinking?",
+     {"place": "sunset", "who": ["🏃", "🥾"], "sound": "HUFF PUFF!", "mood": "tense"}),
+    ("Pahom reached the top of the hill and fell.", "He reached the top and fell.",
+     "What happened at the top of the hill?", {"place": "mountain", "who": ["🧔", "😂"], "sound": "THUD!", "mood": "tense"}),
+    ("Pahom died at the end of his run.", "Pahom was dead.",
+     "What happened to Pahom in the end?", {"place": "burst", "who": ["💀"], "mood": "angry"}),
+    ("His servant dug a grave, and six feet of land was all he needed.", "Six feet of land was all he needed.",
+     "How much land did he need?", {"place": "night", "who": ["🪦"], "mood": "sad"}),
 ]  # fmt: skip
 
 
@@ -71,28 +72,28 @@ def story_two() -> list[Part]:
 
 # The same page for the demo that runs with no key: what is heard, what counts, what is made up, and what each line means.
 TWO_HEARD = [
-    "Father Wolf let him in but said there's no food.",
-    "The jackal found a bone.",
-    "He said the cubs are beautiful.",
-    "And he says Shere Khan is coming.",
+    "The further he went, the better the land looked.",
+    "Then the sun went down, so he ran.",
+    "He got to the top and fell over.",
+    "And now he's dead.",
 ]
-TWO_KEYS = ["food|let him", "bones?", "beautiful|eyes|praised|cute", "unlucky|luck|purpose|uncomfortable", "shere|khan|tiger"]
+TWO_KEYS = ["better|further|greedy", "ran|runs?|boots|coat|sun", "fell|falls|top|hill", "dead|dies|died", "buried|grave|six|feet"]
 TWO_MADE_UP = [
-    ("And then Father Wolf ordered a pizza!", {"place": "cave", "who": ["🐺", "🍕"], "sound": "DING DONG!"}),
-    ("And then Tabaqui found a robot!", {"place": "cave", "who": ["🦊", "🤖"], "sound": "BEEP!"}),
-    ("And then Tabaqui sold the cubs a kite!", {"place": "day", "who": ["🦊", "🪁"], "mood": "happy"}),
-    ("And then a penguin taught them to dance!", {"place": "burst", "who": ["🐧", "🐺"], "sound": "CHA CHA!"}),
-    ("And then a giraffe moved in next door!", {"place": "mountain", "who": ["🦒"], "sound": "HELLO!"}),
+    ("And then Pahom stopped to feed a llama!", {"place": "day", "who": ["🦙"], "sound": "MUNCH!"}),
+    ("And then Pahom called a taxi!", {"place": "sunset", "who": ["🚕"], "sound": "HONK!"}),
+    ("And then the Chief gave him a medal!", {"place": "mountain", "who": ["🧔", "🏅"], "mood": "happy"}),
+    ("And then Pahom took a very short nap!", {"place": "day", "who": ["👨‍🌾", "💤"], "sound": "ZZZ!"}),
+    ("And then he built a hotel on it!", {"place": "city", "who": ["🏨"], "sound": "TA-DA!"}),
 ]
 TWO_EXPLAINED = [
-    ("Fine, come in and look. But he's not happy about it, and there's nothing to eat.", "stiffly", "in a cold way",
-     "He can't stand Tabaqui, but he is still being polite to a guest."),
-    ("He says he's a nobody, so an old bone is dinner for him. Then he finds one.", "scuttled", "ran with quick little steps",
-     "He acts humble, but he goes straight for the food."),
-    ("Thanks for the food! And wow, what gorgeous kids you have.", "noble", "grand, like royalty",
-     "It sounds sweet. With Tabaqui, that is a reason to be careful."),
-    ("Everyone there thinks praising children brings bad luck. He knows it, and he did it to annoy them.", "compliment",
-     "say something nice about", "It shows that kind words can be meant to hurt."),
-    ("A big, scary hunter is moving into their hills, and Tabaqui loves telling them.", "spitefully", "wanting to hurt",
-     "He saved the worst news for last, to enjoy their faces."),
+    ("With every step the land looks nicer, so he can't make himself turn back.", "hillock", "a small hill",
+     "He has stopped asking how he will get back in time."),
+    ("It's late and he's far away, so he drops everything and runs.", "flask", "a small bottle for water",
+     "He throws away what he needs to win what he doesn't."),
+    ("He makes it to the top. The Chief is laughing. Then his legs stop working and he drops.", "gave way", "stopped holding him up",
+     "It's the dream again. The Chief laughs just like the Devil did."),
+    ("The Chief says well done, look at all your land. But Pahom is dead.", "exclaimed", "said loudly",
+     "It's a cruel joke. He won all that land, and he can't use any of it."),
+    ("They bury him. A grave is about six feet long, and that's all the land he got.", "heels", "the backs of his feet",
+     "It answers the title: how much land does a man need?"),
 ]  # fmt: skip

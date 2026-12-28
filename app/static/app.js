@@ -294,7 +294,7 @@ const begin = (button, fields, label) =>
     label,
   );
 /** The next page of a sample, "end" when there is no more of it, or nothing for a real book. */
-const following = (page) => (page?.sample === "story" || page?.panels[0]?.art === "a" ? "story2" : page?.sample ? "end" : "");
+const following = (page) => (page?.panels[0]?.art === "land1" ? "story2" : page?.sample ? "end" : "");
 function onward(s, page, button) {
   const next = following(page);
   if (next === "end") return theEnd(s, page);
@@ -306,7 +306,7 @@ function theEnd(s, page) {
   const story = page.sample === "story2";
   const sheet = popUp(
     s,
-    `<div class="sheet" aria-label="The end of the sample"><h2>That's all I've got of this one!</h2><p>${story ? "The Jungle Book goes on from here, and it's free to read online at Project Gutenberg. Bring me the next page, or whatever you're reading." : "That was the whole piece. Bring me something you want to understand: a page, an article, anything."}</p>
+    `<div class="sheet" aria-label="The end of the sample"><h2>That's all I've got of this one!</h2><p>${story ? "That's how Tolstoy ends it. More of his stories are free to read online at Project Gutenberg. Bring me one, or whatever you're reading." : "That was the whole piece. Bring me something you want to understand: a page, an article, anything."}</p>
     <button class="go">Bring my own page</button><button class="link">Stay here</button></div>`,
   );
   $(".go", sheet).onclick = cover;
@@ -346,7 +346,7 @@ function cover() {
       ${desk ? '<textarea id="box" rows="4" aria-label="A link, or the passage itself" placeholder="Paste a link or a passage"></textarea>' : ""}
       <button class="go" id="scan">${hello.demo ? "Try the sample" : desk ? "Read it with me" : "Scan a page"}</button>
       <div class="links">${desk ? '<button class="link" id="snap" aria-label="Open a photo of a page">a photo</button>' : '<button class="link" id="paste">Paste text or link</button>'}<button class="link" id="drop" aria-label="Open a file">a file</button></div>
-      <div class="links try"><span>Or try</span><button class="link" id="sample" aria-label="Try a story, The Jungle Book">a story</button><button class="link" id="tech" aria-label="Try an explainer, how a web page loads">an explainer</button></div>${desk ? '<p class="drop">Or drop a file anywhere on this page.</p>' : ""}</div>
+      <div class="links try"><span>Or try</span><button class="link" id="sample" aria-label="Try a story, How Much Land Does a Man Need?">a story</button><button class="link" id="tech" aria-label="Try an explainer, how a web page loads">an explainer</button></div>${desk ? '<p class="drop">Or drop a file anywhere on this page.</p>' : ""}</div>
     <nav><button id="to-shelf">Books</button><button id="to-today">My day</button><button id="to-club">Club</button><button id="to-me" aria-label="${me.name ? `${esc(me.name)}, and what Betaal remembers` : "You, and what Betaal remembers"}">${esc(me.name || "Me")}</button></nav>
     <input class="sr" type="file" id="photo" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
     <input class="sr" type="file" id="file" accept="image/*,application/pdf,.txt,.md,text/plain" tabindex="-1" aria-hidden="true">`,
@@ -1029,7 +1029,7 @@ function tell() {
     stopListening();
     say.style.display = "none";
     swap.textContent = "Talk instead";
-    say.insertAdjacentHTML("afterend", `<textarea rows="3" aria-label="Tell the story" placeholder="${game.panels.some(Boolean) ? "What else?" : game.chart ? "So first..." : game.ideas ? "So the writer thinks..." : "So there was this wolf..."}"></textarea>`);
+    say.insertAdjacentHTML("afterend", `<textarea rows="3" aria-label="Tell the story" placeholder="${game.panels.some(Boolean) ? "What else?" : game.chart ? "So first..." : game.ideas ? "So the writer thinks..." : "So there was this man..."}"></textarea>`);
     box = $("textarea", s);
     const label = () => (button.textContent = box?.value.trim() || !game.panels.some(Boolean) ? "Say it" : over());
     label();
@@ -1254,6 +1254,8 @@ function finished() {
     <div class="row"><button class="ghost" id="share">${result.chart ? "Share my diagram" : "Share a panel"}</button><button class="ghost" id="send">Send to my club</button></div>
     ${hello.demo ? "" : '<button class="ghost wide" id="lend">Read it in my voice</button>'}${hello.live && result.argues ? '<button class="ghost wide" id="call">Argue with him live</button>' : ""}<button class="go">Keep reading</button>`,
   );
+  // On a desktop his moon ends where the title starts, however long the title is.
+  new ResizeObserver(() => s.style.setProperty("--note", `${$(".note", s).offsetTop}px`)).observe(s);
   if ($("#call", s)) $("#call", s).onclick = () => call(s);
   if ($("#lend", s)) $("#lend", s).onclick = () => lend(s);
   s.classList.toggle("captioned", Boolean(result.chart) || result.panels.some((panel) => panel.cap)); // Keeps him off the words.

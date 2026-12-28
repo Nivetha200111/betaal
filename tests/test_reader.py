@@ -34,10 +34,10 @@ def test_he_asks_first_about_what_this_reader_skips():
 
 def test_the_recap_is_in_story_order_whatever_was_told_first():
     game = Game("t", [], story_two())
-    game.heard = ["Shere Khan is coming.", "He found a bone."]
+    game.heard = ["He needed six feet.", "He ran for it."]
     game.tell({4: 0.9, 1: 0.9})
     recap = game.result()["recap"]
-    assert recap.index("Tabaqui found a bone") < recap.index("Shere Khan") and recap.count(".") == 5
+    assert recap.index("threw away his coat") < recap.index("six feet") and recap.count(".") == 5
 
 
 def test_an_old_line_comes_back_with_a_name_and_a_time():

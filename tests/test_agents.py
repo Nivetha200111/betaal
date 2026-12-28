@@ -36,7 +36,7 @@ def caller(reply):
 
 def finished(client, sample="story"):
     game = client.post("/api/passages", data={"sample": sample}).json()
-    client.post(f"/api/passages/{game['id']}/tell", data={"text": "the wolf woke up and wanted to hunt"})
+    client.post(f"/api/passages/{game['id']}/tell", data={"text": "it costs a thousand roubles and the Chief laughed"})
     return game["id"]
 
 
@@ -99,11 +99,11 @@ def fetcher(book, status="completed", page=200, known=()):
 def test_he_comes_back_with_a_book_and_the_errand_is_forgotten():
     errand, calls = fetcher(BOOK)
     client = app(errand=errand)
-    found = client.post("/api/errand", json={"read": ["The Jungle Book", "<b>"], "mood": "a ghost story", "mind": "{}"})
+    found = client.post("/api/errand", json={"read": ["Crime and Punishment", "<b>"], "mood": "a ghost story", "mind": "{}"})
     assert found.json() == BOOK | {"title": "Indian Ghost Stories"}
     sent = next(body for method, path, body in calls if path == "/v1/responses")
     said = json.loads(sent)["message"]["parts"][0]["text"]
-    assert "The Jungle Book" in said and "a ghost story" in said and "<" not in said
+    assert "Crime and Punishment" in said and "a ghost story" in said and "<" not in said
     assert ("DELETE", "/v1/conversations/one") in [call[:2] for call in calls]
 
 

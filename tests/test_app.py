@@ -98,7 +98,7 @@ def test_a_whole_game_out_loud(demo):
     gaps = demo.post(f"/api/passages/{game['id']}/finish").json()["gaps"]
     assert [gap["part"] for gap in gaps] == [3] and "ghost" in gaps[0]["line"]
     fixed = demo.post(f"/api/passages/{game['id']}/fix/3", files={"clip": ("a.wav", wav(), "audio/wav")}).json()
-    assert fixed["right"] and fixed["scene"] == {"art": "d"}
+    assert fixed["right"] and fixed["scene"] == {"art": "land4"}
     page = demo.post(f"/api/passages/{game['id']}/done").json()
     assert page["points"] == 45 and len(page["panels"]) == 5
     assert None not in page["panels"]
@@ -106,10 +106,10 @@ def test_a_whole_game_out_loud(demo):
 
 def test_a_wrong_fix_earns_nothing_but_the_page_is_whole(demo):
     game = start(demo)
-    tell(demo, game, "Father Wolf woke up")
+    tell(demo, game, "It costs a thousand roubles")
     assert len(demo.post(f"/api/passages/{game['id']}/finish").json()["gaps"]) == 2
     assert tell(demo, game, "It was a dragon", "fix/1") == {"said": "It was a dragon", "right": False, "scene": None}
-    assert "cubs" in demo.post(f"/api/passages/{game['id']}/reveal/1").json()["text"]
+    assert "walked around" in demo.post(f"/api/passages/{game['id']}/reveal/1").json()["text"]
     page = demo.post(f"/api/passages/{game['id']}/done").json()
     assert page["points"] == 10 and None not in page["panels"]
 
@@ -123,7 +123,7 @@ def test_the_answers_are_not_sent_early(demo):
 
 def test_the_passage_is_dropped_when_the_page_is_done(demo):
     game = start(demo)
-    tell(demo, game, "Father Wolf woke up")
+    tell(demo, game, "It costs a thousand roubles")
     demo.post(f"/api/passages/{game['id']}/done")
     assert demo.post(f"/api/passages/{game['id']}/explain", json={"line": 0}).status_code == 404
 
@@ -131,9 +131,9 @@ def test_the_passage_is_dropped_when_the_page_is_done(demo):
 def test_explain_why_and_another_language(demo):
     game = start(demo)
     ask = lambda **what: demo.post(f"/api/passages/{game['id']}/explain", json={"line": 3, **what})
-    assert ask().json()["word"] == "threshold"
-    assert "leftovers" in ask(how="why").json()["text"]
-    assert "குகை" in ask(language="ta-IN").json()["text"]
+    assert ask().json()["word"] == "whence"
+    assert "race" in ask(how="why").json()["text"]
+    assert "காசு" in ask(language="ta-IN").json()["text"]
     assert ask(language="hi-IN").json()["stage"] == "key"
     assert ask(language="fr-FR").status_code == 422
 
@@ -141,11 +141,11 @@ def test_explain_why_and_another_language(demo):
 def test_say_only_reads_what_is_in_the_game(live):
     game = start(live)
     say = lambda **what: live.post(f"/api/passages/{game['id']}/say", json=what)
-    assert say(line=2).content.decode().endswith("time to hunt again.”")
-    assert say(line=3, how="simple", language="ta-IN").content.decode().startswith("ta-IN|True|யாரோ")
+    assert say(line=2).content.decode().endswith("said he.")
+    assert say(line=3, how="simple", language="ta-IN").content.decode().startswith("ta-IN|True|ஆனா")
     assert say(line=99).status_code == 404
     assert say(part=3).status_code == 404
-    tell(live, game, "woke, cubs, hunt, despise")
+    tell(live, game, "price, walked, laughed, dream")
     live.post(f"/api/passages/{game['id']}/finish")
     assert say(part=3).content == b"en-IN|True|And then a ghost came!"
 
@@ -250,18 +250,18 @@ def test_a_club_makes_an_issue(demo):
         demo.post(f"/api/passages/{game['id']}/done")
         return demo.post("/api/club/pages", json={"id": game["id"]}, headers=who).json(), game
 
-    view, game = page(me, "Father Wolf woke up")
+    view, game = page(me, "It costs a thousand roubles")
     assert (view["pages"], view["goal"], view["points"], view["issue"]) == (1, 8, 10, None)
     again = demo.post("/api/club/pages", json={"id": game["id"]}, headers=me).json()
     assert again["pages"] == 1
 
     seen = demo.get("/api/club", headers=friend).json()["members"][0]["latest"]
     assert seen["locked"] and seen["said"] == "" and seen["scene"] is None
-    page(friend, "They went to hunt")
-    assert demo.get("/api/club", headers=friend).json()["members"][0]["latest"]["said"] == "Father Wolf woke up"
+    page(friend, "The Chief laughed")
+    assert demo.get("/api/club", headers=friend).json()["members"][0]["latest"]["said"] == "It costs a thousand roubles"
 
     for _ in range(6):
-        view, _ = page(me, "Mother Wolf")
+        view, _ = page(me, "He walked around it")
     assert len(view["issue"]) == 8
     assert demo.get("/api/club", headers={"X-Member": "made-up"}).status_code == 409
 
@@ -272,10 +272,10 @@ def test_today_makes_a_strip_once_a_day(demo):
     strip = demo.post("/api/today", files=[clip, clip]).json()
     assert len(strip["strip"]) == 3
     assert demo.post("/api/club/pages", json={"id": strip["id"]}, headers=member).json()["points"] == 10
-    second = demo.post("/api/today", data={"text": "I read about a wolf family"}).json()
+    second = demo.post("/api/today", data={"text": "I read about a greedy farmer"}).json()
     assert demo.post("/api/club/pages", json={"id": second["id"]}, headers=member).status_code == 409
     assert demo.post("/api/today", files=[clip] * 5).status_code == 413
-    assert demo.post("/api/today", data={"text": "wolf"}).status_code == 422
+    assert demo.post("/api/today", data={"text": "land"}).status_code == 422
 
 
 IDEA = "The big idea here is that salt makes everything taste like more of itself. " * 4
@@ -283,7 +283,7 @@ IDEA = "The big idea here is that salt makes everything taste like more of itsel
 
 def idea(client, text=IDEA):
     game = client.post("/api/passages", data={"text": text}).json()
-    tell(client, game, "Father Wolf woke up")
+    tell(client, game, "It costs a thousand roubles")
     return game
 
 
@@ -332,9 +332,9 @@ def test_a_story_ends_with_a_riddle(demo):
     at = f"/api/passages/{game['id']}"
     riddle = demo.post(f"{at}/argue").json()
     assert not game["ideas"] and game["argues"] and riddle["riddle"] and riddle["line"].endswith("?")
-    solved = demo.post(f"{at}/answer", data={"text": "the wolves, they were mean first"}).json()
+    solved = demo.post(f"{at}/answer", data={"text": "the Chief, he laughed at him"}).json()
     page = demo.post(f"{at}/done").json()
-    assert solved["ended"] == page["ended"] == "won" and page["riddle"] and page["panels"][-1]["cap"] == "The wolves were rude."
+    assert solved["ended"] == page["ended"] == "won" and page["riddle"] and page["panels"][-1]["cap"] == "The Chief set a trap."
 
 
 def test_keeping_quiet_about_a_riddle(demo):
@@ -586,9 +586,9 @@ async def test_a_telling_is_judged_in_english_too():
 
 async def test_an_answer_is_judged_with_its_question_and_the_page():
     judge = Judge()
-    part = Part("Father Wolf said it was time to hunt.", {}, "What did Father Wolf want to do?")
-    assert not await Brain(judge).right("He wanted to go hunting.", part, "It is time to hunt again.")
-    for needed in ("What did Father Wolf want to do?", "He wanted to go hunting.", "It is time to hunt again."):
+    part = Part("Pahom started running for the hill.", {}, "What did Pahom do at sunset?")
+    assert not await Brain(judge).right("He ran for the hill.", part, "He began running.")
+    for needed in ("What did Pahom do at sunset?", "He ran for the hill.", "He began running."):
         assert needed in judge.seen[0]
     assert await Brain(judge).right("tea", part, "")
 
@@ -639,7 +639,7 @@ class Ears:
 
 async def test_a_retelling_is_tidied_and_a_short_answer_is_not():
     ears = Ears()
-    assert await Brain(ears).hear(b"", "tell", names=["Mowgli"]) == "tidy" and ears.names == ["Mowgli"]
+    assert await Brain(ears).hear(b"", "tell", names=["Pahom"]) == "tidy" and ears.names == ["Pahom"]
     assert await Brain(ears).hear(b"", "fix") == "as spoken"
     assert await Brain(ears).hear(b"", "today") == "as spoken"
     assert await Brain(Ears(broken=True)).hear(b"", "tell") == "as spoken"
@@ -686,7 +686,7 @@ async def test_a_photo_loses_the_torn_edge_of_the_next_page_but_never_a_poem(sur
 
 def finished_comic(client):
     game = start(client)
-    client.post(f"/api/passages/{game['id']}/tell", data={"text": "the wolf woke up"})
+    client.post(f"/api/passages/{game['id']}/tell", data={"text": "it costs a thousand roubles"})
     client.post(f"/api/passages/{game['id']}/done")
     return game["id"]
 
@@ -722,26 +722,26 @@ def test_a_borrowed_voice_needs_a_finished_comic_and_the_right_length(live):
 async def test_a_borrowed_voice_reads_whole_lines_and_translates_first():
     class Voices:
         async def translate(self, text, source, target):
-            assert (text, source, target) == ("The wolf woke. He went hunting.", "en-IN", "ta-IN")
+            assert (text, source, target) == ("He walked far. He came back late.", "en-IN", "ta-IN")
             return "ஓநாய் எழுந்தது. வேட்டைக்குப் போனது."
 
         async def borrow(self, text, sample, language):
             return text, sample, language
 
-    said = await Brain(Voices()).borrow(["The wolf woke", "He went hunting."], b"me", "ta-IN")
+    said = await Brain(Voices()).borrow(["He walked far", "He came back late."], b"me", "ta-IN")
     assert said == ("ஓநாய் எழுந்தது. வேட்டைக்குப் போனது.", b"me", "ta-IN")
     long = await Brain(Voices()).borrow(["He walked on and on"] * 90, b"me")
     assert len(long[0]) <= 1000 and long[0].endswith("on.")
 
 
 def test_an_old_page_comes_back_with_one_panel_wrong(demo):
-    parts = [{"text": "Father Wolf woke up from his rest.", "ask": "Who woke up?"},
-             {"text": "Father Wolf said it was time to hunt.", "ask": "What did Father Wolf want to do?"}]  # fmt: skip
-    asked = demo.post("/api/recalls", json={"title": "The Jungle Book", "parts": parts, "part": 1, "mind": '{"name": "Maya"}'}).json()
-    assert asked["line"].startswith("Maya, yesterday") and "fishing" in asked["line"] and asked["scene"]["who"]
+    parts = [{"text": "The land cost a thousand roubles a day.", "ask": "What did the land cost?"},
+             {"text": "If Pahom wasn't back the same day, he would lose his money.", "ask": "What if he came back late?"}]  # fmt: skip
+    asked = demo.post("/api/recalls", json={"title": "How Much Land Does a Man Need?", "parts": parts, "part": 1, "mind": '{"name": "Maya"}'}).json()
+    assert asked["line"].startswith("Maya, yesterday") and "horse" in asked["line"] and asked["scene"]["who"]
     at = f"/api/passages/{asked['id']}"
     assert not demo.post(f"{at}/fix/1", data={"text": "yes"}).json()["right"]
-    assert demo.post(f"{at}/fix/1", data={"text": "no, to hunt"}).json()["right"]
+    assert demo.post(f"{at}/fix/1", data={"text": "no, he loses his money"}).json()["right"]
     again = {"parts": parts, "part": 1, "before": asked["line"]}
     assert demo.post("/api/recalls", json=again).status_code == 200
     assert demo.post("/api/recalls", json={**again, "before": "x" * 401}).status_code == 422
@@ -752,9 +752,9 @@ def test_an_old_page_comes_back_with_one_panel_wrong(demo):
 def test_the_second_sample_page_plays_through(demo):
     game = demo.post("/api/passages", data={"sample": "story2", "mind": "not json"}).json()
     at = f"/api/passages/{game['id']}"
-    demo.post(f"{at}/tell", data={"text": "he found a bone"})
+    demo.post(f"{at}/tell", data={"text": "he ran as it got dark"})
     gaps = demo.post(f"{at}/finish").json()["gaps"]
-    assert game["title"] == "The Jungle Book" and [gap["part"] for gap in gaps] == [0, 2]
-    assert demo.post(f"{at}/explain", json={"line": 4}).json()["word"] == "spitefully"
+    assert game["title"] == "How Much Land Does a Man Need?" and [gap["part"] for gap in gaps] == [0, 2]
+    assert demo.post(f"{at}/explain", json={"line": 4}).json()["word"] == "heels"
     page = demo.post(f"{at}/done").json()
     assert [part["kept"] for part in page["parts"]] == [False, True, False, False, False]

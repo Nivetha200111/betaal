@@ -889,29 +889,27 @@ def ended(caption: str, mood: str) -> dict:
     return {**scenes.clean({"place": "night", "who": ["👻"], "mood": mood}), "cap": caption}
 
 
-SAMPLE_TITLE = "The Jungle Book"
-# The opening of "Mowgli's Brothers" by Rudyard Kipling (1894), in the public domain.
+SAMPLE_TITLE = "How Much Land Does a Man Need?"
+# From the story by Leo Tolstoy, translated by Louise and Aylmer Maude (1906), in the public domain, a little shortened.
 SAMPLE = [
-    "It was seven o'clock of a very warm evening in the Seeonee hills when Father Wolf woke up from his day's rest, "
-    "scratched himself, yawned, and spread out his paws one after the other to get rid of the sleepy feeling in their tips.",
-    "Mother Wolf lay with her big gray nose dropped across her four tumbling, squealing cubs, "
-    "and the moon shone into the mouth of the cave where they all lived.",
-    "“Augrh!” said Father Wolf. “It is time to hunt again.”",
-    "He was going to spring down hill when a little shadow with a bushy tail crossed the threshold and whined: "
-    "“Good luck go with you, O Chief of the Wolves.”",
-    "It was the jackal—Tabaqui, the Dish-licker—and the wolves of India despise Tabaqui because he runs about making "
-    "mischief, and telling tales, and eating rags and pieces of leather from the village rubbish-heaps.",
+    "“And what will be the price?” asked Pahom, who had come to buy land. “Our price is always the same: one thousand "
+    "roubles a day.”",
+    "“We sell it by the day,” said the Chief. “As much as you can go round on your feet in a day is yours.”",
+    "“But in a day you can get round a large tract of land,” he said. The Chief laughed. “It will all be yours!” said he.",
+    "“But there is one condition: If you don't return on the same day to the spot whence you started, your money is lost.”",
+    "That night Pahom had a dream. He saw the Devil himself with hoofs and horns, sitting there and chuckling, and before him "
+    "lay a man. The man was dead, and it was himself! He awoke horror-struck.",
 ]
 
 
 def sample_parts() -> list[Part]:
     """The sample's panels are drawn by hand in the kit, as "art"."""
     return [
-        Part("Father Wolf woke up from his rest.", {"art": "a"}, "Who woke up at the start?"),
-        Part("Mother Wolf was lying with her four cubs.", {"art": "b"}, "Who was Mother Wolf with?"),
-        Part("Father Wolf said it was time to hunt.", {"art": "c"}, "What did Father Wolf want to do?"),
-        Part("Tabaqui the jackal came to the cave.", {"art": "d"}, "Who turned up at the cave?"),
-        Part("The wolves despise Tabaqui because he makes mischief.", {"art": "e"}, "Why do the wolves despise their visitor?"),
+        Part("The land cost a thousand roubles a day.", {"art": "land1"}, "What did the land cost?"),
+        Part("Pahom could keep all the land he walked around in one day.", {"art": "land2"}, "How much land could Pahom keep?"),
+        Part("The Chief laughed and said it would all be his.", {"art": "land3"}, "What did the Chief do?"),
+        Part("If Pahom wasn't back the same day, he would lose his money.", {"art": "land4"}, "What if he came back late?"),
+        Part("Pahom dreamt that the Devil laughed over his dead body.", {"art": "land5"}, "What did Pahom see in his dream?"),
     ]
 
 
@@ -922,27 +920,27 @@ class DemoBrain(Brain):
 
     HEARD = {
         "tell": [
-            "Father Wolf woke up.",
-            "Mother Wolf had four cubs.",
-            "He said, time to hunt!",
-            "And nobody likes that guy, he makes trouble.",
+            "The land costs a thousand roubles.",
+            "He keeps whatever he walks around in a day.",
+            "The Chief laughed at him.",
+            "And then he had a dream about the Devil.",
         ],
-        "fix": ["No! It was Tabaqui, the jackal!"],
-        "today": ["A wolf family lives in a cave. A jackal shows up being oddly polite. Nobody trusts him."],
+        "fix": ["No! If he's late, he loses his money!"],
+        "today": ["A man can keep all the land he walks around in a day. If he's late he loses his money. Then he dreams he's dead."],
     }
     # A part counts as told when the telling has one of these.
-    KEYS = ["woke|wake", "cubs?|mother", "hunt", "jackal|tabaqui", "despise|hate|likes|trouble|mischief|trust"]
+    KEYS = ["price|costs?|thousand|roubles?", "walk(s|ed)?|a?round|keeps?", "laugh(s|ed)", "late|back|los(e|es|t)|money", "dream(s|t|ed)?|devil"]
     EXPLAINED = [
-        ("Father Wolf wakes up from a long nap and has a really good stretch.", "rid of", "to lose something",
-         "Wolves hunt at night, so evening is his morning."),
-        ("Mum is lying down with four noisy babies climbing all over her.", "squealing", "making high little cries",
-         "It shows a cosy, safe home, just before someone walks in."),
-        ("He's up, he's hungry, let's go.", "", "",
-         "He has a family to feed, so sleeping in isn't an option."),
-        ("Someone small just walked up to the wolves' door. And he's being very, very polite. Hmm.", "threshold", "the doorway",
-         "He wants leftovers. Jackals eat what wolves leave behind, so he stays on their good side."),
-        ("It's Tabaqui the jackal. He gossips, causes trouble and eats rubbish.", "despise", "really hate",
-         "Someone who spreads tales can turn neighbours against each other."),
+        ("He asks what the land costs. The answer is odd: a thousand roubles a day.", "roubles", "Russian money",
+         "Land is sold by size, so a price for each day should worry him."),
+        ("Walk around it in one day and it's yours. All of it.", "go round", "walk in a loop around",
+         "There is no limit except his own legs, and that is the danger."),
+        ("He says that's a huge piece of land for one day. The Chief laughs and says, take it all.", "tract", "a big area of land",
+         "When the seller laughs at the deal, the buyer should think twice."),
+        ("There's a catch. Be back where you started the same day, or you've paid for nothing.", "whence", "from where",
+         "This rule is the trap. It turns a walk into a race."),
+        ("He dreams that the Devil is laughing over a dead man. Then he sees who it is. It's him.", "horror-struck", "terrified",
+         "The story is warning him, and he won't listen."),
     ]  # fmt: skip
     # The same, for the sample about web pages.
     TECH_HEARD = [
@@ -972,23 +970,23 @@ class DemoBrain(Brain):
         ("So basically, a whale swims over with the page!", ["🐳", "📄"]),
     ]
     TAMIL = [
-        "Father Wolf நல்லா தூங்கி எழுந்து, சோம்பல் முறிக்குறாரு.",
-        "அம்மா மேல நாலு குட்டிங்களும் ஏறி விளையாடிட்டு கத்துதுங்க.",
-        "எழுந்தாச்சு, பசிக்குது, கிளம்பலாம்.",
-        "யாரோ ஒரு சின்ன ஆள் குகை வாசலுக்கு வந்திருக்கான். ரொம்ப polite-ஆ பேசுறான். ஹ்ம்ம்.",
-        "அது Tabaqui-ங்கற நரி. வம்பு பேசுவான், சேட்டை பண்ணுவான், குப்பைய திம்பான்.",
+        "நிலத்தோட விலை என்னன்னு கேக்குறாரு. பதில் விசித்திரமா இருக்கு: ஒரு நாளுக்கு ஆயிரம் ரூபிள்.",
+        "ஒரே நாள்ல சுத்தி நடந்தா போதும், அந்த நிலம் எல்லாம் உனக்குத்தான்.",
+        "ஒரு நாளுக்கு அது ரொம்ப பெரிய நிலம்னு சொல்றாரு. Chief சிரிச்சுட்டு, எல்லாத்தையும் எடுத்துக்கோங்கறாரு.",
+        "ஆனா ஒரு condition. அதே நாள்ல கிளம்பின இடத்துக்கே திரும்பி வரணும். இல்லன்னா காசு போச்சு.",
+        "செத்துப்போன ஒருத்தர் முன்னாடி சாத்தான் சிரிக்குற மாதிரி கனவு. யாருன்னு பாத்தா, அது அவரேதான்.",
     ]
     MADE_UP = [
-        ("And then Father Wolf missed his bus!", {"place": "city", "who": ["🐺", "🚌"], "sound": "HONK!"}),
-        ("And then Mother Wolf opened a bakery!", {"place": "room", "who": ["🐺", "🍞"], "sound": "DING!"}),
-        ("And then he said, let's watch cricket!", {"place": "day", "who": ["🐺", "🏏"], "sound": "SIX!"}),
+        ("And then the Chief asked for exact change!", {"place": "paper", "who": ["🧔", "🪙"], "sound": "CLINK!"}),
+        ("And then Pahom rented a scooter!", {"place": "day", "who": ["🛵"], "sound": "VROOM!"}),
+        ("And then the Chief sang a love song!", {"place": "burst", "who": ["🧔", "🎤"], "sound": "LA LA!"}),
         ("And then a ghost came!", {"art": "x"}),
-        ("And then they all became best friends!", {"place": "burst", "who": ["🐺", "👻"], "mood": "happy"}),
+        ("And then he dreamt about cheese!", {"place": "night", "who": ["🧀", "💤"], "sound": "ZZZ!"}),
     ]
     STRIP = [
-        ("A wolf family lives in a cave.", "c"),
-        ("A jackal shows up being oddly polite.", "d"),
-        ("Nobody trusts him. Too much gossip!", "e"),
+        ("A man can keep all the land he walks around in a day.", "land2"),
+        ("If he's late, he loses his money.", "land4"),
+        ("Then he dreams that he's dead.", "land5"),
     ]
 
     def __init__(self, delay: float = 0.35):
@@ -1074,33 +1072,33 @@ class DemoBrain(Brain):
         await self._wait()
         if not game.ideas:
             riddle = (
-                "The jackal is so polite, and the wolves can't stand him. "
-                "So who is being rude here, the jackal or the wolves?"
+                "The Chief made the offer, and he laughed. Pahom wanted all of it. "
+                "So who is to blame here, the Chief or Pahom?"
             )
             return Quarrel(riddle, [riddle], riddle=True)
         line = "Why ask a phone book? In my day I shouted from my tree, and everyone heard me just fine!"
         return Quarrel(game.parts[2].text, [line])
 
     SLIPS = {
-        "Father Wolf woke up from his rest.": ("Father Wolf slept through the whole evening", ["🐺", "💤"]),
-        "Mother Wolf was lying with her four cubs.": ("Mother Wolf was lying with her nine cubs", ["🐺", "🐶"]),
-        "Father Wolf said it was time to hunt.": ("Father Wolf said it was time to go fishing", ["🐺", "🎣"]),
-        "Tabaqui the jackal came to the cave.": ("Shere Khan the tiger came to the cave", ["🐯"]),
-        "The wolves despise Tabaqui because he makes mischief.": ("The wolves love Tabaqui because he tells good jokes", ["🐺", "🦊"]),
+        "The land cost a thousand roubles a day.": ("The land cost two goats a day", ["🐐"]),
+        "Pahom could keep all the land he walked around in one day.": ("Pahom could keep all the land he painted in one day", ["🎨"]),
+        "The Chief laughed and said it would all be his.": ("The Chief cried and said it was all too much", ["🧔", "😭"]),
+        "If Pahom wasn't back the same day, he would lose his money.": ("If Pahom was late, he would get a free horse", ["🐴"]),
+        "Pahom dreamt that the Devil laughed over his dead body.": ("Pahom dreamt that the Devil baked him a cake", ["😈", "🎂"]),
     }
 
     async def slip(self, game, i, when, before=""):
         await self._wait()
         line, who = self.SLIPS.get(game.parts[i].text) or ("A penguin did the whole thing", ["🐧"])
-        game.parts[i].wrong = {"line": remembered(line, when, game.reader), "scene": scenes.clean({"place": "cave", "who": who})}
+        game.parts[i].wrong = {"line": remembered(line, when, game.reader), "scene": scenes.clean({"place": "burst", "who": who})}
 
     async def answer(self, quarrel, said, reader=None):
         await self._wait()
         quarrel.tries += 1
         if quarrel.riddle:
-            wolves = re.search(r"\bwol(f|ves)\b", said.lower())
-            drawn = scenes.clean({"place": "burst", "who": ["👻", "🐺" if wolves else "🦊"], "mood": "happy"})
-            cap = "The wolves were rude." if wolves else "The jackal started it."
+            chief = "chief" in said.lower()
+            drawn = scenes.clean({"place": "burst", "who": ["👻", "🧔" if chief else "👨‍🌾"], "mood": "happy"})
+            cap = "The Chief set a trap." if chief else "Pahom wanted too much."
             return quarrel.end("won", "Hmm! I'd have blamed the moon. But the king has spoken.", {**drawn, "cap": cap})
         if re.search(r"\b(ip|number|address|far|find|know|because|servers?)\b", said.lower()):
             drawn = scenes.clean({"place": "burst", "who": ["👻", "📖"], "mood": "happy"})
