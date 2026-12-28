@@ -101,6 +101,7 @@ class RecallAsk(BaseModel):
     parts: list[Told] = Field(min_length=1, max_length=8)
     part: int = Field(ge=0)
     when: Literal["just now", "yesterday", "the other day"] = "yesterday"
+    before: str = Field("", max_length=400)  # What he said last time, if the reader missed this one before.
     mind: str = Field("", max_length=6000)
 
 
@@ -295,7 +296,7 @@ def create_app(
         budget.check()
         parts = [Part(one.text, scenes.clean({"sound": "AHA!"}), one.ask, told=i != ask.part) for i, one in enumerate(ask.parts)]
         game = games.add(Game(ask.title, [one.text for one in ask.parts], parts, reader=reader.read(ask.mind)))
-        await brain.slip(game, ask.part, ask.when)
+        await brain.slip(game, ask.part, ask.when, ask.before)
         return {"id": game.id, "part": ask.part, "ask": parts[ask.part].ask, **parts[ask.part].wrong}
 
     async def explained(game: Game, line: int, how: str, language: str) -> dict:

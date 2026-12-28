@@ -451,6 +451,12 @@ def _slips(answer: dict, truth: str) -> list[dict]:
     return good[:4]
 
 
+def _used(line: str, before: str) -> bool:
+    """Whether this mistake is the one he made last time. `before` is his whole sentence, with the reader's name in it."""
+    words = lambda text: set(re.findall(r"\w+", text.lower()))  # noqa: E731
+    return bool(before) and words(line) <= words(before)
+
+
 def _parrots(system: str, answer: dict) -> bool:
     """Whether an answer copies five or more words in a row from its instructions."""
     known = " ".join(re.findall(r"\w+", system.lower()))
@@ -724,8 +730,9 @@ class Brain:
             others = [one for one in scene["who"] if one not in (GUESTS[guest], "💬", "😂")]
             game.parts[i].wrong = {"line": line, "scene": {**scene, "who": [GUESTS[guest], *others][:2]}}
 
-    async def slip(self, game: Game, i: int, when: str) -> None:
-        """Remember one panel of an old page wrongly, in a way only someone who remembers the book would catch."""
+    async def slip(self, game: Game, i: int, when: str, before: str = "") -> None:
+        """Remember one panel of an old page wrongly, in a way only someone who remembers the book would catch.
+        A detail the reader missed comes back, so he avoids the mistake he made last time."""
         part = game.parts[i]
         asked = json.dumps({"true": part.text, "question": part.ask}, ensure_ascii=False)
         try:
@@ -737,7 +744,9 @@ class Brain:
         slips = _slips(answer, part.text)
         pairs = [f"Question: {part.ask}\nTrue sentence: {part.text}\nOther sentence: {_spoken(slip)}" for slip in slips]
         same = await asyncio.gather(*(self._sarvam.decide(pair, SAME) for pair in pairs))
-        sure, slip = min(((found["same"], slip) for found, slip in zip(same, slips, strict=True)), key=lambda one: one[0], default=(1, {}))
+        fair = [(found["same"], slip) for found, slip in zip(same, slips, strict=True)]
+        new = [one for one in fair if one[0] < FAIR and not _used(_spoken(one[1]), before)]
+        sure, slip = min(new or fair, key=lambda one: one[0], default=(1, {}))
         if sure >= FAIR:
             return await self.make_up(game, [i])  # His usual nonsense is at least sure to be wrong.
         part.wrong = {"line": remembered(_spoken(slip), when, game.reader), "scene": scenes.clean(slip.get("scene"))}
@@ -1080,7 +1089,7 @@ class DemoBrain(Brain):
         "The wolves despise Tabaqui because he makes mischief.": ("The wolves love Tabaqui because he tells good jokes", ["🐺", "🦊"]),
     }
 
-    async def slip(self, game, i, when):
+    async def slip(self, game, i, when, before=""):
         await self._wait()
         line, who = self.SLIPS.get(game.parts[i].text) or ("A penguin did the whole thing", ["🐧"])
         game.parts[i].wrong = {"line": remembered(line, when, game.reader), "scene": scenes.clean({"place": "cave", "who": who})}

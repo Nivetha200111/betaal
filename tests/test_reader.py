@@ -127,3 +127,17 @@ def test_reading_the_page_back_is_not_an_explanation():
     assert not _explains("He had avoided his landlady.", copied, page)
     told = {"text": "He sneaked past the woman he rents from.", "word": "landlady", "means": "she owns his room"}
     assert _explains("He had avoided his landlady.", told, page)
+
+
+async def test_a_missed_detail_comes_back_with_a_different_mistake():
+    scene = {"place": "day", "who": ["🐺"], "sound": "", "say": "", "mood": "calm"}
+    slips = {"slips": [{"line": "It was time to sleep.", "scene": scene}, {"line": "It was time to swim.", "scene": scene}]}
+
+    async def said(before):
+        game = Game("t", ["It was time to hunt."], [Part("It was time to hunt.", {}, "What was it time for?")])
+        await Brain(Judge(slips, same=0.1)).slip(game, 0, "yesterday", before)
+        return game.parts[0].wrong["line"]
+
+    assert "sleep" in await said("")
+    assert "swim" in await said("Maya, yesterday you told me it was time to sleep. Right?")
+    assert "sleep" in await said("Yesterday you told me it was time to swim. Right?")

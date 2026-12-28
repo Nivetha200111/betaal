@@ -742,6 +742,9 @@ def test_an_old_page_comes_back_with_one_panel_wrong(demo):
     at = f"/api/passages/{asked['id']}"
     assert not demo.post(f"{at}/fix/1", data={"text": "yes"}).json()["right"]
     assert demo.post(f"{at}/fix/1", data={"text": "no, to hunt"}).json()["right"]
+    again = {"parts": parts, "part": 1, "before": asked["line"]}
+    assert demo.post("/api/recalls", json=again).status_code == 200
+    assert demo.post("/api/recalls", json={**again, "before": "x" * 401}).status_code == 422
     assert demo.post("/api/recalls", json={"parts": parts, "part": 5}).status_code == 404
     assert demo.post("/api/recalls", json={"parts": [], "part": 0}).status_code == 422
 

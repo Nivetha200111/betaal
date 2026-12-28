@@ -62,6 +62,14 @@ function learn(page) {
 
 /* Old pages come back when they are about to fade: after a day, then three, then a week, then three weeks. */
 const WAITS = [1, 3, 7, 21];
+/** The details of a page the reader keeps missing, worst first. Each one comes back until they get it right. */
+const slipping = (page) =>
+  Object.entries(page.missed || {})
+    .map(([i, { times, line }]) => ({ i: Number(i), times, line }))
+    .filter(({ i }) => page.parts?.[i])
+    .sort((a, b) => b.times - a.times);
+/** Gave up on a detail, or needed three goes at it. */
+const slip = (missed = {}, i, line) => ({ ...missed, [i]: { times: (missed[i]?.times || 0) + 1, line: line.slice(0, 400) } });
 const later = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString("en-CA");
 /** The page most in need of remembering today, if there is one. */
 function fading() {
@@ -594,37 +602,56 @@ const recall = (button, book, page) =>
   busy(
     button,
     async () => {
-      // What they skipped the first time, then the kinds of things they tend to skip, then each panel in turn.
+      // The very detail they missed last time. Then what they skipped at first, the kinds of things they tend to skip, and each panel in turn.
+      const [stuck] = slipping(page);
       const ranked = page.parts.map((part, i) => ({ i, rank: part.kept ? 1 + !misses().includes(part.kind) : 0 }));
       const tried = page.tried || [];
       const fresh = ranked.filter(({ i }) => !tried.includes(i));
-      const { i } = (fresh.length ? fresh : ranked).sort((a, b) => a.rank - b.rank)[0];
+      const { i } = stuck || (fresh.length ? fresh : ranked).sort((a, b) => a.rank - b.rank)[0];
       const days = Math.round((Date.parse(date()) - Date.parse(page.at)) / 864e5);
       const parts = page.parts.map(({ text, ask }) => ({ text, ask }));
       const when = ["just now", "yesterday"][days] || "the other day";
-      const wrong = await api("recalls", { title: book.title, parts, part: i, when, mind: mind() });
+      const wrong = await api("recalls", { title: book.title, parts, part: i, when, before: stuck?.line || "", mind: mind() });
       game = { id: wrong.id, title: book.title, lines: [], panels: [] };
       let knew = true;
+      let wrongs = 0;
       const truth = page.panels[i];
       const s = question({
-        top: `From ${book.title}...`,
+        top: stuck ? "This one got you before..." : `From ${book.title}...`,
         scene: wrong.scene,
         says: wrong.line,
         mood: "sly",
         ask: wrong.ask,
-        answer: async (body) => ({ ...(await api(`passages/${wrong.id}/fix/${wrong.part}`, body)), scene: truth }),
+        answer: async (body) => {
+          const heard = await api(`passages/${wrong.id}/fix/${wrong.part}`, body);
+          if (heard.said && !heard.right) wrongs += 1;
+          return { ...heard, scene: truth };
+        },
         giveUp: async () => {
           knew = false;
           return { ...(await api(`passages/${wrong.id}/reveal/${wrong.part}`)), scene: truth };
         },
         next: async () => {
-          page.tried = fresh.length ? [...tried, i] : [i];
-          page.stage = knew ? Math.min((page.stage || 0) + 1, WAITS.length - 1) : 0;
+          const got = knew && wrongs < 2;
+          page.tried = fresh.length ? [...new Set([...tried, i])] : [i];
+          if (got) delete page.missed?.[i];
+          else page.missed = slip(page.missed, i, wrong.line);
+          const [seen, missed] = me.mind.kinds[page.parts[i].kind] || [0, 0];
+          me.mind.kinds[page.parts[i].kind] = [seen + 1, missed + !got];
+          page.stage = slipping(page).length ? 0 : Math.min((page.stage || 0) + 1, WAITS.length - 1);
           page.due = later(WAITS[page.stage]);
           if (!road().away) me.road.last = date(); // Remembering counts as a visit, so he stays.
           keep();
           cover();
-          toast(knew ? "You still had it! That page is safe." : "It's back in your head now. I'll try you again tomorrow.");
+          toast(
+            !got
+              ? "I'll try that same one on you again tomorrow."
+              : slipping(page).length
+                ? "Got it! There's one more here that got you. Tomorrow, then."
+                : stuck
+                  ? "You got it this time! I'll leave that one alone."
+                  : "You still had it! That page is safe.",
+          );
         },
         yes: "Fine, fine. You remembered.",
       });
@@ -654,6 +681,14 @@ function memories() {
     ...misses().map((kind) => ({ text: `You often skip <b>${HABITS[kind]}</b>, so I ask about that first.`, forget: reset(kind) })),
     simple() && { text: "You ask about a lot of lines, so I <b>keep it simple</b>.", forget: () => (mind.asked = 0) },
     inTheirs() && { text: `You like it in <b>${hello.languages[me.language]}</b>, so I start there.`, forget: () => (mind.tongues = []) },
+    ...me.books
+      .flatMap((book) => book.pages.flatMap((page) => slipping(page).map(({ i, times }) => ({ book, page, i, times }))))
+      .sort((a, b) => b.times - a.times)
+      .slice(0, 3)
+      .map(({ book, page, i }) => ({
+        text: `This one got you, so I'll bring it back: <b>${esc(page.parts[i].ask)}</b> (${esc(book.title)})`,
+        forget: () => delete page.missed[i],
+      })),
     mind.knows.length && { text: `Words I've explained, so I won't again: <b>${mind.knows.map(esc).join(", ")}</b>`, forget: () => (mind.knows = []) },
     ...mind.views.map((view) => ({ text: `You told me: ${esc(view)}`, forget: () => (mind.views = mind.views.filter((one) => one !== view)) })),
   ].filter(Boolean);
@@ -1125,7 +1160,11 @@ function gap(gaps) {
       if (heard.right) game.panels[first.part] = heard.scene;
       return heard;
     },
-    giveUp: () => api(`passages/${game.id}/reveal/${first.part}`),
+    giveUp: async () => {
+      const truth = await api(`passages/${game.id}/reveal/${first.part}`);
+      game.missed = slip(game.missed, first.part, first.line); // He'll bring this one back tomorrow.
+      return truth;
+    },
     next: () => (rest.length ? gap(rest) : wrapUp()),
     yes: game.ideas ? "Fine, fine. That's what it says." : undefined,
   });
@@ -1185,7 +1224,7 @@ async function done() {
     recap: result.recap,
     ...(result.chart && { chart: result.chart }),
     ...(game.sample && { sample: game.sample }),
-    ...(game.argues && { parts: result.parts, at: date(), due: later(WAITS[0]) }), // He never jokes about a sad or serious page.
+    ...(game.argues && { parts: result.parts, at: date(), due: later(WAITS[0]), ...(game.missed && { missed: game.missed }) }), // He never jokes about a sad or serious page.
   };
   book.pages = [...book.pages, page].slice(-80);
   learn(result);
