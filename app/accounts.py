@@ -16,7 +16,7 @@ import jwt
 KEYS = "https://www.googleapis.com/oauth2/v3/certs"
 ISSUERS = ["accounts.google.com", "https://accounts.google.com"]
 STAYS = 90 * 24 * 3600  # Seconds a device stays signed in.
-MOST_BYTES = 2_000_000
+MOST_BYTES = 5_000_000  # About as much as a browser will keep.
 
 
 class AccountError(Exception):

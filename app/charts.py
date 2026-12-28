@@ -45,7 +45,8 @@ The diagram shows one thing and its parts. "whole": the name of the thing, at mo
 The diagram compares two things side by side. "a" and "b": their names, at most 2 words each.
 Each box is one difference, and its "text" names both things.
 "label": what is being compared, 1 or 2 words. "left": how a does it, at most 4 words.
-"right": how b does it, at most 4 words.""",
+"right": how b does it, at most 4 words. Both sides answer the same question, such as minutes against hours, and each is true
+of its own side only. Skip anything the two have in common, and anything the passage says about only one of them.""",
     "bars": f"""{_ABOUT}
 The diagram is a bar chart, so give the amounts the passage compares, all measured in the same unit.
 "label": what is being measured, at most 4 words. "value": its number exactly as the passage writes it, digits only.
@@ -210,7 +211,7 @@ def frame(kind: str, title: str, answer: dict, nodes: list[dict]) -> dict | None
     chart = {"type": kind, "title": title, "kinds": ["choice" if "exit" in node else "step" for node in nodes]}
     for name in _TOP.get(kind, {}):
         chart[name] = _text(answer.get(name), 24)
-        if not chart[name]:
+        if not chart[name] or chart[name].lower() == name:  # Sometimes it names b "b".
             return None
     return chart
 
@@ -222,6 +223,16 @@ def forks(nodes: list[dict]) -> dict[str, str]:
         for i, node in enumerate(nodes)
         if "exit" in node
         for way in ("yes", "no")
+    }
+
+
+def sides(answer: dict, nodes: list[dict]) -> dict[str, str]:
+    """Questions for the judge, because the model sometimes puts what is true of one thing under the other."""
+    return {
+        f"{i}.{side}": f'Does "{node[side]}" ({node["label"]}) describe {_text(answer.get(one), 24)}, '
+        f"rather than {_text(answer.get(other), 24)}?"
+        for i, node in enumerate(nodes)
+        for side, one, other in (("left", "a", "b"), ("right", "b", "a"))
     }
 
 

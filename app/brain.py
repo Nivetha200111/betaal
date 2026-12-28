@@ -54,6 +54,9 @@ the surprising bit, and what it means for the reader. Skip any the passage doesn
 "title" is the name of the piece, at most 5 words. For each part give:
 "text": one point the writer makes, as a full plain English sentence of 6 to 12 words that makes sense on its own.
 "gist": the same point in 3 to 7 everyday words, as a full sentence, the way you would say it to a friend.
+If the piece sets two things against each other, such as an experiment or a before and after, one part gives how BOTH turned
+out, and its "gist" does too, in up to 10 words: "The sunny plant grew, the dark one died".
+Keep the piece's own names for things. Never make up a technical word it doesn't use.
 It is printed on the panel, so never write "it" or "this" for the thing the point is about.
 "ask": a short question whose answer is that sentence, without giving the answer away.
 "scene": a panel that shows it with everyday things or people. Leave "say" empty.
@@ -571,17 +574,23 @@ class Brain:
         if lines == TECH:
             return tech_diagram()
         passage = " ".join(lines)
-        try:
-            answer = await self._ask(
-                charts.PROMPTS[kind],
-                f"<passage>{passage}</passage>",
-                charts.SHAPES[kind],
-                charts.EXAMPLES[kind],
-                lambda found: len(charts.read(kind, found, passage)) >= charts.FEWEST,
-            )
-        except SarvamError:
-            return None
-        found = charts.read(kind, answer, passage)
+        for _ in range(2 if kind == "versus" else 1):  # A comparison with its facts swapped gets one more go.
+            try:
+                answer = await self._ask(
+                    charts.PROMPTS[kind],
+                    f"<passage>{passage}</passage>",
+                    charts.SHAPES[kind],
+                    charts.EXAMPLES[kind],
+                    lambda found: len(charts.read(kind, found, passage)) >= charts.FEWEST
+                    and charts.frame(kind, "", found, []) is not None,
+                )
+            except SarvamError:
+                return None
+            found = charts.read(kind, answer, passage)
+            if kind == "versus":
+                found = await self._sided(found, answer, passage)
+            if len(found) >= charts.FEWEST:
+                break
         chart = charts.frame(kind, _text(answer.get("title"), 40) or "How it works", answer, [node for node, _ in found])
         if not chart or len(found) < charts.FEWEST:
             return None
@@ -595,6 +604,16 @@ class Brain:
                 pass  # The model's own guess stands.
         paper = [scenes.clean({"place": "paper", "who": [node["icon"]]}) for node, _ in found]
         return chart, [charts.part(node, item, scene, chart) for (node, item), scene in zip(found, paper, strict=True)]
+
+    async def _sided(self, found: list[tuple[dict, dict]], answer: dict, passage: str) -> list[tuple[dict, dict]]:
+        """The rows of a comparison that are true of both sides, because the model sometimes swaps them."""
+        if len(found) < charts.FEWEST:
+            return found
+        try:
+            sure = await self._sarvam.decide(passage, charts.sides(answer, [node for node, _ in found]))
+        except SarvamError:
+            return []  # A comic is a safer bet than a comparison nobody has checked.
+        return [one for i, one in enumerate(found) if min(sure[f"{i}.left"], sure[f"{i}.right"]) >= FAIR]
 
     async def parts(self, lines: list[str], ideas: bool = False) -> tuple[str, list[Part]]:
         if lines == SAMPLE:

@@ -109,7 +109,7 @@ def test_signing_out_and_being_forgotten(app):
 
 def test_a_shelf_has_a_size_limit(app):
     phone, new = device(app)
-    assert phone.put("/api/account", json={"who": new["who"], "rev": 0, "shelf": {"books": ["x" * 2_100_000]}}).status_code == 413
+    assert phone.put("/api/account", json={"who": new["who"], "rev": 0, "shelf": {"books": ["x" * 5_100_000]}}).status_code == 413
 
 
 def test_without_an_id_sign_in_is_not_offered(monkeypatch):

@@ -20,7 +20,13 @@ for (const old of ["missed", "known", "why"]) delete me[old];
 me.id ??= crypto.randomUUID?.() || String(Math.random()).slice(2);
 me.name ??= "";
 let leaving = false; // Set while another reader is taking over, so this one is not saved on top of them.
-const store = () => localStorage.setItem("betaal", JSON.stringify(me));
+const store = () => {
+  try {
+    localStorage.setItem("betaal", JSON.stringify(me));
+  } catch {
+    toast("There's no room left on this device, so I couldn't save that. Signing in keeps your shelf safe.");
+  }
+};
 const keep = () => {
   if (leaving) return;
   if (me.account) me.account.unsaved = true;
@@ -206,7 +212,7 @@ function rename(from, to) {
   const book = me.books.find((one) => one.title === from);
   const same = me.books.find((one) => one !== book && one.title.toLowerCase() === to.toLowerCase());
   if (same) {
-    same.pages = [...same.pages, ...book.pages].slice(-80);
+    same.pages = [...same.pages, ...book.pages];
     me.books = me.books.filter((one) => one !== book);
   } else book.title = to;
   me.now = same?.title || to;
@@ -302,15 +308,20 @@ function toast(text) {
 async function busy(button, job, label) {
   if (button.disabled) return;
   const before = button.innerHTML;
+  const lines = [label].flat();
+  let turn = 0;
   button.disabled = true;
-  if (label) button.textContent = label;
+  if (label) button.textContent = lines[0];
+  // A long wait gets a new line every so often, and stays on the last one.
+  const chatter = setInterval(() => button.isConnected && lines[turn + 1] && (button.textContent = lines[++turn]), 2200);
   try {
     return await job();
   } catch (error) {
     toast(error.message);
   } finally {
+    clearInterval(chatter);
     button.disabled = false;
-    if (label && button.textContent === label) button.innerHTML = before;
+    if (label && button.textContent === lines[turn]) button.innerHTML = before;
   }
 }
 
@@ -392,6 +403,7 @@ const TREE = `<svg class="scene" viewBox="0 0 390 440" preserveAspectRatio="xMid
 <g filter="url(#ink)" fill="#231a1c"><path d="M0 0H390V34Q330 30 292 44T206 38Q160 58 104 42T0 66Z"/><path d="M38 48Q42 120 34 176Q30 120 26 54ZM84 44Q90 86 84 128Q78 90 76 44ZM232 36Q240 96 230 158Q226 96 222 38ZM300 36Q306 110 298 186Q290 110 290 38ZM346 30Q356 88 348 132Q340 84 338 30ZM262 40Q266 66 262 92Q256 66 255 40Z"/><path d="M326 74q8-9 15 0q7-9 15 0q-3 2-5 7q-5-4-10 1q-5-5-10-1q-2-5-5-7ZM250 118q6-7 11 0q5-7 11 0q-2 2-4 5q-4-3-7 1q-3-4-7-1q-2-3-4-5Z" fill="#231a1c"/><path d="M0 398Q60 376 128 392T270 388T390 396V440H0Z" fill="#14233f"/></g></svg>`;
 const hanging = (mood, words) => `<div class="hang">${TREE}<div class="pal">${betaal(mood)}</div><div class="say"><div class="bubble" aria-live="polite">${words}</div></div></div>`;
 
+const READING = ["Reading it...", "Squinting at the small print...", "Working out what matters...", "Sharpening my pencil...", "Nearly there..."];
 /** Opens a page of anything: a photo, a file, a link, some text or a sample. */
 const begin = (button, fields, label) =>
   busy(
@@ -406,10 +418,33 @@ const begin = (button, fields, label) =>
       game.book = fields.has("url") ? ARTICLES : which ? game.title : me.now || game.title;
       game.aside = fields.has("url") || Boolean(which); // Neither one becomes the book on the go.
       game.unnamed = !game.aside && !me.now;
-      read();
+      const s = read();
+      if (!game.aside && me.now && game.title.toLowerCase() !== me.now.toLowerCase()) whose(s);
     },
     label,
   );
+/** Which book a new page goes in. He asks before it's told, so it never lands in the wrong one. */
+function whose(s) {
+  const rest = me.books.filter(({ title, pages }) => title !== me.now && title !== ARTICLES && !pages.some((page) => page.sample));
+  const sheet = popUp(
+    s,
+    `<div class="sheet" aria-label="Which book is this page from?"><h2>Is this from ${esc(me.now)}?</h2><p>So I put it with the right pages.</p>
+    <button class="go">Yes, same book</button>${rest.slice(-3).reverse().map(({ title }) => `<button class="btn other" data-title="${esc(title)}">${esc(title)}</button>`).join("")}
+    <button class="link">No, something else</button></div>`,
+  );
+  const pick = (title) => {
+    game.book = title;
+    shut(s);
+  };
+  $(".go", sheet).onclick = () => pick(me.now);
+  for (const other of $$(".other", sheet)) other.onclick = () => pick(other.dataset.title);
+  // Something new gets its name once it's told, like any first page.
+  $(".link", sheet).onclick = () => {
+    game.unnamed = true;
+    pick(game.title);
+  };
+  $(".go", sheet).focus();
+}
 /** The next page of a sample, "end" when there is no more of it, or nothing for a real book. */
 const following = (page) => (page?.panels[0]?.art === "land1" ? "story2" : page?.sample ? "end" : "");
 function onward(s, page, button) {
@@ -479,7 +514,7 @@ function cover() {
   const take = (file) => {
     const data = new FormData();
     const small = shrink(file).then((photo) => data.append("file", photo, file.name)); // Uploads faster, reads just as well.
-    small.then(() => begin(scan, data, "Reading it..."));
+    small.then(() => begin(scan, data, READING));
   };
   for (const input of $$("input[type=file]", s))
     input.onchange = () => {
@@ -965,7 +1000,7 @@ function openText(button, box, begin) {
   const text = box.value.trim();
   if (!text) return nothing(box);
   const link = !/\s/.test(text) && /\./.test(text);
-  begin(button, form(link ? { url: text } : { text }), "Reading it...");
+  begin(button, form(link ? { url: text } : { text }), READING);
 }
 
 /* ---------- a desktop's own ways in ---------- */
@@ -1086,6 +1121,7 @@ function read() {
     await busy(button, async () => play(await spoken(ask), haunted(ask)), "Wait...");
   };
   $(".go", s).onclick = tell;
+  return s;
 }
 
 /** The page again, for anyone who needs another look. Nothing said so far is lost. */
@@ -1210,7 +1246,7 @@ function tell() {
     stopListening();
     say.style.display = "none";
     swap.textContent = "Talk instead";
-    say.insertAdjacentHTML("afterend", `<textarea rows="3" aria-label="Tell the story" placeholder="${game.panels.some(Boolean) ? "What else?" : game.chart ? "So first..." : game.ideas ? "So the writer thinks..." : "So there was this man..."}"></textarea>`);
+    say.insertAdjacentHTML("afterend", `<textarea rows="3" aria-label="${game.chart ? "Tell Betaal how it works" : game.ideas ? "Tell Betaal the idea" : "Tell the story"}" placeholder="${game.panels.some(Boolean) ? "What else?" : game.chart ? "So first..." : game.ideas ? "So the writer thinks..." : "So there was this man..."}"></textarea>`);
     box = $("textarea", s);
     const label = () => (button.textContent = box?.value.trim() || !game.panels.some(Boolean) ? "Say it" : over());
     label();
@@ -1407,7 +1443,7 @@ async function done() {
     ...(game.sample && { sample: game.sample }),
     ...(game.argues && { parts: result.parts, at: date(), due: later(WAITS[0]), ...(game.missed && { missed: game.missed }) }), // He never jokes about a sad or serious page.
   };
-  book.pages = [...book.pages, page].slice(-80);
+  book.pages = [...book.pages, page]; // Every page stays, however long the book.
   learn(result);
   Object.assign(result, { unnamed: game.unnamed, argues: game.argues, id: game.id, sample: game.sample, book: book.title, page: book.pages.length });
   me.weeks = { [week()]: (me.weeks[week()] || 0) + 1 };

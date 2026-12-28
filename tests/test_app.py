@@ -400,16 +400,18 @@ def boxes(*more):
 
 
 class Drawer:
-    """Answers with one diagram, and says every fork's answer is yes."""
+    """Answers with one diagram. Says every fork's answer is yes, and that only `swapped` is on the wrong side."""
 
-    def __init__(self, **answer):
+    def __init__(self, swapped=(), **answer):
+        self.swapped = swapped
         self.answer = json.dumps({"title": "T", **answer})
 
     async def chat(self, system, user, schema, example, backup=False):
         return self.answer
 
     async def decide(self, state, questions):
-        return {key: 0.9 if key.endswith("yes") else 0.1 for key in questions}
+        right = ("yes", "left", "right")
+        return {key: 0.9 if key.endswith(right) and key not in self.swapped else 0.1 for key in questions}
 
 
 async def test_a_flowchart_has_its_arrows_checked():
@@ -431,7 +433,15 @@ async def test_a_comparison_needs_two_names_and_both_sides():
     rows = boxes(*[{"left": "Slow", "right": "Fast"}] * 3)
     chart, parts = await Brain(Drawer(a="TCP", b="UDP", boxes=rows)).diagram([CACHE], "versus")
     assert (chart["a"], chart["b"]) == ("TCP", "UDP") and parts[0].text == "TCP: Slow. UDP: Fast"
-    assert await Brain(Drawer(a="TCP", b="", boxes=rows)).diagram([CACHE], "versus") is None
+    for nameless in ("", "b"):
+        assert await Brain(Drawer(a="TCP", b=nameless, boxes=rows)).diagram([CACHE], "versus") is None
+
+
+async def test_a_fact_on_the_wrong_side_of_a_comparison_is_dropped():
+    rows = boxes(*[{"left": f"Slow {i}", "right": "Fast"} for i in range(4)])
+    _, parts = await Brain(Drawer(a="TCP", b="UDP", boxes=rows, swapped=("1.right",))).diagram([CACHE], "versus")
+    assert [part.scene["node"]["left"] for part in parts] == ["Slow 0", "Slow 2", "Slow 3"]
+    assert await Brain(Drawer(a="TCP", b="UDP", boxes=rows, swapped=("1.right", "2.left"))).diagram([CACHE], "versus") is None
 
 
 async def test_a_loop_does_not_repeat_its_first_step():

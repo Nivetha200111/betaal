@@ -121,7 +121,7 @@ class Shelved(BaseModel):
     """One book on the reader's shelf, and how it went."""
 
     title: str = Field(max_length=60)
-    pages: int = Field(0, ge=0, le=80)
+    pages: int = Field(0, ge=0)
     about: str = Field("", max_length=300)
     now: bool = False
 

@@ -17,7 +17,6 @@ export function together(mine, theirs) {
       if (i < 0) known.pages.push(page);
       else known.pages[i] = further(page, known.pages[i]);
     }
-    known.pages = known.pages.slice(-80);
   }
   const [a, b] = [mine.mind || {}, theirs.mind || {}];
   const both = (key, most) => [...new Set([...(b[key] || []), ...(a[key] || [])])].slice(-most);
