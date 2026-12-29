@@ -9,7 +9,7 @@ In the old Indian tale, a ghost called Betaal tells King Vikram stories, and the
 
 You put a book down for two weeks, and when you pick it up again you can't remember who anyone is. Betaal keeps your place. After you read a few pages, you tell him what happened, out loud, and your voice draws the next page of that book's comic. Next time you open the book, the story so far is waiting: "Previously, in *How Much Land Does a Man Need?*..."
 
-![Four screens: Betaal, a smoky ghost, hanging upside down beside King Vikram; a comic drawing itself as you talk; a panel Betaal made up; and the finished page](docs/screens.png)
+![Four screens: Betaal hanging upside down beside King Vikram; a comic drawing itself as you tell the story; Betaal claiming the Chief danced with a dinosaur; and his riddle at the end](docs/screens.png)
 
 Built for the Sarvam Year-End Hackathon, in the **Read More Books** track.
 
@@ -48,7 +48,7 @@ There are no tests, scores to beat or streaks to lose.
 | **Voice Agents** | Runs the live call: you argue with Betaal about the page out loud, and either of you can cut in. The key stays on the server ([`live.py`](app/live.py)) |
 | **Bulbul v4 Flash** | Reads lines and explanations aloud, and voices Betaal |
 
-No image generator draws your comics. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks. Diagrams are drawn the same way, by [`charts.js`](app/static/charts.js). Betaal himself is 3D smoke, rendered ahead of time into short see-through loops, because it is too heavy to draw live on a phone. Betaal and King Vikram themselves come from one painting. The code cuts them out of it and [`ink.js`](app/static/ink.js) moves them: his hair, smoke, eyes and jaw.
+No image generator draws your comics. The model describes a scene (place, characters, sound effect, speech), and [`kit.js`](app/static/kit.js) draws it in the browser in the same few inks. Diagrams are drawn the same way, by [`charts.js`](app/static/charts.js). Betaal and King Vikram come from one painting. The code cuts them out of it and [`ink.js`](app/static/ink.js) moves them: his hair, smoke, eyes and jaw.
 
 ## Run it
 
